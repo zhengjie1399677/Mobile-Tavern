@@ -4,6 +4,7 @@ import type {
   AgentProviderDefinition,
   AgentTurnExecutionContext,
 } from "../../domain/agents/contracts";
+import { isDirectApiCharacter } from "../../domain/agents/directApiMode";
 import type { ContextContribution } from "../../domain/contextSources/contracts";
 import type { PromptAuditSnapshot } from "../../domain/promptAudit";
 import type {
@@ -35,6 +36,7 @@ import { resolveTurnContextContributions } from "../contextSources/resolveTurnCo
 import { preserveAssistantReasoning } from "../services/llmCompatibility";
 import { buildMemoryAuditSnapshot } from "../services/memory/MemoryAudit";
 import type { MemoryAuditSnapshot, RecalledMessage } from "../services/memory/types";
+import { SILLY_TAVERN_COMPATIBILITY_PLUGIN_ID } from "../compatibility/contracts";
 import { assembleAuthoritativePromptEnvelope } from "./assemblePromptEnvelopeUseCase";
 import {
   projectMessagePartsForProvider,
@@ -115,6 +117,8 @@ export function publishTurnMemoryAuditSnapshot(
     readonly recalled: RecalledMessage[];
     readonly settings: UserSettings;
     readonly contextContributions?: readonly ContextContribution[];
+    readonly compiledSectionIds?: readonly string[];
+    readonly droppedSectionIds?: readonly string[];
   },
 ): void {
   const snapshot = buildMemoryAuditSnapshot({
@@ -123,6 +127,8 @@ export function publishTurnMemoryAuditSnapshot(
     recalled: input.recalled,
     settings: input.settings,
     ...(input.contextContributions ? { contextContributions: input.contextContributions } : {}),
+    ...(input.compiledSectionIds !== undefined ? { compiledSectionIds: input.compiledSectionIds } : {}),
+    ...(input.droppedSectionIds !== undefined ? { droppedSectionIds: input.droppedSectionIds } : {}),
     estimateTokens: ports.estimateTokens,
   });
   if (ports.publishMemoryAudit) ports.publishMemoryAudit(snapshot);
@@ -311,7 +317,7 @@ export async function executeChatTurnModelPhase(
     },
   );
 
-  const workingSession = params.processMediaBeforePrompt
+  const initialWorkingSession = params.processMediaBeforePrompt
     ? await params.processMediaBeforePrompt(params.session)
     : params.session;
 
@@ -319,7 +325,7 @@ export async function executeChatTurnModelPhase(
     databaseService: params.databaseService,
     promptService: params.promptService,
     character: params.character,
-    session: workingSession,
+    session: initialWorkingSession,
     userInput: params.queryText,
     settings: params.effectiveSettings,
     globalLorebook: combinedGlobals,
@@ -329,6 +335,32 @@ export async function executeChatTurnModelPhase(
     traceId: params.traceId,
     generationType: params.generationType,
   });
+  const hasCompatStateUpdate = Boolean(
+    promptPayload.timedWorldInfoUpdate || promptPayload.macroVariableMutations,
+  );
+  const workingSession = hasCompatStateUpdate
+    ? (() => {
+        const nextCompatState: Record<string, unknown> = {
+          ...((initialWorkingSession.runtimePluginState?.[SILLY_TAVERN_COMPATIBILITY_PLUGIN_ID] as Record<string, unknown> | undefined) ?? {}),
+        };
+        if (promptPayload.timedWorldInfoUpdate) {
+          nextCompatState.timedWorldInfo = promptPayload.timedWorldInfoUpdate;
+        }
+        if (promptPayload.macroVariableMutations) {
+          for (const deletedKey of promptPayload.macroVariableMutations.deleted) {
+            delete nextCompatState[deletedKey];
+          }
+          Object.assign(nextCompatState, promptPayload.macroVariableMutations.set);
+        }
+        return {
+          ...initialWorkingSession,
+          runtimePluginState: {
+            ...initialWorkingSession.runtimePluginState,
+            [SILLY_TAVERN_COMPATIBILITY_PLUGIN_ID]: nextCompatState,
+          },
+        };
+      })()
+    : initialWorkingSession;
   if (promptPayload.audit) {
     params.onPromptAudit?.(promptPayload.audit);
   }
@@ -367,6 +399,16 @@ export async function executeChatTurnModelPhase(
   const providerMessages = projection.messages;
   await params.agentTurn?.recordDecision("media.projection", projection.decision);
 
+  const directApiMode = isDirectApiCharacter(params.character);
+  const compiledSectionIds = directApiMode
+    ? []
+    : promptPayload.audit
+      ? promptPayload.audit.prompt.sections.map((section) => section.id)
+      : undefined;
+  const droppedSectionIds = directApiMode
+    ? []
+    : promptPayload.audit?.prompt.droppedSectionIds;
+
   publishTurnMemoryAuditSnapshot(
     {
       publishMemoryAudit: params.onMemoryAudit,
@@ -379,6 +421,8 @@ export async function executeChatTurnModelPhase(
       recalled: recalledMemories,
       settings: params.effectiveSettings,
       contextContributions,
+      ...(compiledSectionIds !== undefined ? { compiledSectionIds } : {}),
+      ...(droppedSectionIds !== undefined ? { droppedSectionIds } : {}),
     },
   );
 

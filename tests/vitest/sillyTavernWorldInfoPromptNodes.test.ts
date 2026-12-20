@@ -48,13 +48,14 @@ describe("SillyTavern 世界书 Prompt 分块", () => {
 
     expect(nodes).toHaveLength(1);
     expect(nodes[0]).toMatchObject({
-      id: "sillytavern_world_info_depth_3:user",
+      id: "sillytavern_world_info_depth_3:user:100",
       content: "注入",
       metadata: {
         compatibility: "sillytavern",
         position: "in_chat",
         depth: 3,
         role: "user",
+        order: -100,
       },
     });
   });
@@ -74,16 +75,26 @@ describe("SillyTavern 世界书 Prompt 分块", () => {
     expect(roles).toEqual(["system", "user", "assistant", "system"]);
   });
 
-  it("同一深度与角色的条目合并，并按 order 升序拼接", () => {
+  it("同一深度与角色按 order 分组并使用负值 order 对齐 ST 高 order 优先", () => {
     const nodes = buildSillyTavernWorldInfoNodes(
       [
-        entry("高", { position: "in_chat", depth: 2, order: 200 }),
         entry("低", { position: "in_chat", depth: 2, order: 10 }),
+        entry("高1", { position: "in_chat", depth: 2, order: 200 }),
+        entry("高2", { position: "in_chat", depth: 2, order: 200 }),
       ],
       format,
     );
 
-    expect(nodes).toHaveLength(1);
-    expect(nodes[0].content).toBe("低\n\n高");
+    expect(nodes).toHaveLength(2);
+    const byOrder = [...nodes].sort(
+      (a, b) => Number(a.metadata?.order ?? 0) - Number(b.metadata?.order ?? 0),
+    );
+    expect(byOrder.map((n) => n.id)).toEqual([
+      "sillytavern_world_info_depth_2:system:200",
+      "sillytavern_world_info_depth_2:system:10",
+    ]);
+    expect(byOrder.map((n) => n.metadata?.order)).toEqual([-200, -10]);
+    expect(byOrder[0].content).toBe("高1\n\n高2");
+    expect(byOrder[1].content).toBe("低");
   });
 });

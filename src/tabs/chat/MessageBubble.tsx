@@ -29,6 +29,7 @@ import { GeneratedImageBlock } from "./message-bubble/GeneratedImageBlock";
 import { MessageTimestamp } from "./message-bubble/MessageTimestamp";
 import { MessageAttachmentParts } from "./message-bubble/MessageAttachmentParts";
 import { MessageSwiper } from "./message-bubble/MessageSwiper";
+import { Button } from "../../components/ui/button";
 
 interface MessageBubbleProps {
   message: Message;
@@ -602,7 +603,7 @@ const MessageBubble = ({
                   });
                 }}
                 disabled={isSending}
-                className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow active:scale-90 transition-transform disabled:opacity-40"
+                className="w-8 h-8 rounded-full border border-border/70 bg-secondary text-secondary-foreground flex items-center justify-center shadow active:scale-90 transition-transform disabled:opacity-40"
                 title={t("message_bubble.swipe_draw")}
               >
                 <Palette className="w-3.5 h-3.5" />
@@ -640,7 +641,9 @@ const MessageBubble = ({
                   }
                 }}
                 className={`w-8 h-8 rounded-full flex items-center justify-center shadow active:scale-90 transition-transform ${
-                  isSpeakingThis ? "bg-rose-600 text-white" : "bg-emerald-600 text-white"
+                  isSpeakingThis
+                    ? "bg-destructive text-destructive-foreground"
+                    : "border border-border/70 bg-accent text-accent-foreground"
                 }`}
                 title={isSpeakingThis ? t("message_bubble.swipe_tts_stop") : t("message_bubble.swipe_tts_read")}
               >
@@ -652,7 +655,7 @@ const MessageBubble = ({
 
         {editingMsgId === message.id ? (
           <div
-            className="w-full rounded-2xl border border-primary/30 bg-card/95 p-3 text-sm shadow-md backdrop-blur-md transition-all duration-200"
+            className="w-full rounded-2xl border border-primary/30 bg-card p-3 text-sm shadow-md transition-all duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             <textarea
@@ -676,7 +679,9 @@ const MessageBubble = ({
               }}
             />
             <div className={`flex gap-2 ${isUser ? "justify-end" : "justify-start"}`}>
-              <button
+              <Button
+                type="button"
+                size="lg"
                 onClick={async (e) => {
                   e.stopPropagation();
                   if (isSavingEdit || isSending) return;
@@ -713,24 +718,27 @@ const MessageBubble = ({
                   }
                 }}
                 disabled={isSending || isSavingEdit}
-                className="flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-11 rounded-xl px-3.5"
               >
                 {isSavingEdit ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Check className="w-3.5 h-3.5" />
                 )} {t("message_bubble.edit_save")}
-              </button>
-              <button
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
                 onClick={(e) => {
                   e.stopPropagation();
                   setEditingMsgId(null);
                 }}
                 disabled={isSending || isSavingEdit}
-                className="flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-background px-3.5 text-xs font-semibold text-muted-foreground active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-11 rounded-xl px-3.5 text-muted-foreground"
               >
                 <X className="w-3.5 h-3.5" /> {t("message_bubble.edit_cancel")}
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
@@ -748,6 +756,7 @@ const MessageBubble = ({
                 settings.enableReasoningContentDisplay !== false && (
                   <ReasoningBlock
                     message={message}
+                    messageIndex={idx}
                     isStreaming={isStreamingThisMsg}
                     isSending={isSending}
                     expandedIds={expandedReasoningIds}

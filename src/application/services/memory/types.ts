@@ -262,6 +262,10 @@ export interface MemoryPacketSourceAudit {
   label: string;
   included: boolean;
   count: number;
+  /** 存在裁剪时的总条目数（仅当 count < totalCount 时透出，向后兼容旧快照）。 */
+  totalCount?: number;
+  /** 因预算裁剪未纳入本轮 Prompt 的条目数。 */
+  truncatedCount?: number;
   characters: number;
   estimatedTokens: number;
   dropped?: boolean;

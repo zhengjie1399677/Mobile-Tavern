@@ -1,5 +1,5 @@
 import type { CharacterCard, ChatSession, LorebookEntry, Message, UserSettings } from "../../../types";
-import type { ICompatibilityRuntimeService } from "../../compatibility/contracts";
+import type { ICompatibilityRuntimeService, WorldInfoGlobalScanData, WorldInfoTimedState } from "../../compatibility/contracts";
 import { resolveTriggeredLorebookEntries } from "./LorebookResolver";
 import { createLorebookSessionContext } from "./PromptAssemblySupport";
 import { resolveWorldInfoBudgetForSettings } from "./worldInfoBudget";
@@ -12,6 +12,13 @@ export interface WorldInfoMatchBudget {
   conditionContext?: { variables?: Record<string, unknown>; session?: Record<string, unknown> };
   budgetChars: number;
   audit?: LorebookAuditReport;
+  substituteMacros?: (text: string) => string;
+  charName?: string;
+  userName?: string;
+  generationType?: string;
+  characterTags?: readonly string[];
+  globalScanData?: WorldInfoGlobalScanData;
+  onUpdateTimedState?: (nextState: WorldInfoTimedState) => void;
 }
 
 /**
@@ -36,6 +43,13 @@ export function matchWorldInfoEntries(
       budgetChars,
       conditionContext,
       ...(audit ? { audit } : {}),
+      ...(budget.substituteMacros ? { substituteMacros: budget.substituteMacros } : {}),
+      ...(budget.charName !== undefined ? { charName: budget.charName } : {}),
+      ...(budget.userName !== undefined ? { userName: budget.userName } : {}),
+      ...(budget.generationType ? { generationType: budget.generationType } : {}),
+      ...(budget.characterTags ? { characterTags: budget.characterTags } : {}),
+      ...(budget.globalScanData ? { globalScanData: budget.globalScanData } : {}),
+      ...(budget.onUpdateTimedState ? { onUpdateTimedState: budget.onUpdateTimedState } : {}),
     })];
   }
   return resolveTriggeredLorebookEntries(
@@ -57,6 +71,8 @@ export interface TurnWorldInfoInput {
   globalLorebook: LorebookEntry[];
   resolver: WorldInfoResolver | null;
   variables?: Record<string, unknown>;
+  substituteMacros?: (text: string) => string;
+  generationType?: string;
 }
 
 /**
@@ -67,11 +83,19 @@ export function resolveTurnWorldInfo(input: TurnWorldInfoInput): {
   entries: LorebookEntry[];
   allEntries: LorebookEntry[];
   report: LorebookAuditReport;
+  timedWorldInfoUpdate?: WorldInfoTimedState;
 } {
   const { character, chat, userInput, settings, globalLorebook, resolver, variables } = input;
   const allEntries = [...(character.lorebookEntries || []), ...globalLorebook];
   const budgetChars = resolveWorldInfoBudgetForSettings(settings);
   const report = createLorebookAuditReport(budgetChars, allEntries.length);
+  let timedWorldInfoUpdate: WorldInfoTimedState | undefined;
+  const depthPrompt = character.extensions?.depth_prompt;
+  const characterDepthPrompt = typeof depthPrompt === "string"
+    ? depthPrompt
+    : depthPrompt && typeof depthPrompt === "object" && typeof (depthPrompt as { prompt?: unknown }).prompt === "string"
+      ? (depthPrompt as { prompt: string }).prompt
+      : undefined;
   const entries = matchWorldInfoEntries(
     chat.messages || [],
     userInput,
@@ -81,8 +105,24 @@ export function resolveTurnWorldInfo(input: TurnWorldInfoInput): {
       conditionContext: { variables, session: createLorebookSessionContext(chat) },
       budgetChars,
       audit: report,
+      substituteMacros: input.substituteMacros,
+      charName: character.name,
+      userName: settings.userName || "user",
+      generationType: input.generationType,
+      characterTags: character.tags,
+      globalScanData: {
+        personaDescription: settings.userInfo,
+        characterDescription: character.description,
+        characterPersonality: character.personality,
+        characterDepthPrompt,
+        scenario: character.scenario,
+        creatorNotes: character.creator_notes,
+      },
+      onUpdateTimedState: (nextState) => {
+        timedWorldInfoUpdate = nextState;
+      },
     },
     resolver,
   );
-  return { entries, allEntries, report };
+  return { entries, allEntries, report, ...(timedWorldInfoUpdate ? { timedWorldInfoUpdate } : {}) };
 }

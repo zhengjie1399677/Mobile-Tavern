@@ -9,8 +9,29 @@ interface RestrictedTavernHelperWindow extends Window {
 interface IsolatedBridgeRequest {
   mtCompatIsolated: 1;
   requestId: string;
-  method: "variables.replace" | "frame.resize";
+  method: "variables.replace" | "frame.resize" | "composer.setDraft";
   params: unknown;
+}
+
+const MAX_COMPOSER_DRAFT_LENGTH = 8_000;
+const COMPOSER_DRAFT_EVENT_NAME = "mt:compat-set-draft";
+
+export interface ComposerDraftEventDetail {
+  text: string;
+  append: boolean;
+}
+
+export function subscribeIsolatedComposerDraft(
+  listener: (detail: ComposerDraftEventDetail) => void,
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  const handler = (event: Event): void => {
+    const detail = (event as CustomEvent<ComposerDraftEventDetail>).detail;
+    if (!detail || typeof detail.text !== "string") return;
+    listener({ text: detail.text, append: detail.append === true });
+  };
+  window.addEventListener(COMPOSER_DRAFT_EVENT_NAME, handler);
+  return () => window.removeEventListener(COMPOSER_DRAFT_EVENT_NAME, handler);
 }
 
 let installed = false;
@@ -31,7 +52,11 @@ function parseRequest(value: unknown): IsolatedBridgeRequest | null {
     || typeof request.requestId !== "string"
     || request.requestId.length > 128
   ) return null;
-  if (request.method !== "variables.replace" && request.method !== "frame.resize") return null;
+  if (
+    request.method !== "variables.replace"
+    && request.method !== "frame.resize"
+    && request.method !== "composer.setDraft"
+  ) return null;
   return request as IsolatedBridgeRequest;
 }
 
@@ -58,6 +83,19 @@ function handleMessage(event: MessageEvent<unknown>): void {
   if (request.method === "frame.resize") {
     const height = Number((request.params as { height?: unknown } | null)?.height);
     if (Number.isFinite(height)) frame.style.height = `${Math.min(4096, Math.max(0, height))}px`;
+    return;
+  }
+
+  if (request.method === "composer.setDraft") {
+    const draftParams = request.params as { text?: unknown; append?: unknown } | null;
+    if (typeof draftParams?.text !== "string") return;
+    const text = draftParams.text.slice(0, MAX_COMPOSER_DRAFT_LENGTH);
+    if (!text) return;
+    window.dispatchEvent(
+      new CustomEvent<ComposerDraftEventDetail>(COMPOSER_DRAFT_EVENT_NAME, {
+        detail: { text, append: draftParams.append === true },
+      }),
+    );
     return;
   }
 

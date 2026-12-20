@@ -1,6 +1,30 @@
 import type { CustomPromptBlock } from "../../../types";
-import type { PromptMessageRole } from "../../../domain/prompts/promptAssemblyTypes";
+import type { PromptMarkerSlot, PromptMessageRole } from "../../../domain/prompts/promptAssemblyTypes";
 import type { CompatibilityCodecDefinition } from "../../../application/compatibility/contracts";
+
+/**
+ * SillyTavern 标准 marker identifier 到通用语义槽位的唯一映射表。
+ * 只允许存在于 Compatibility Codec 内部，通用 Prompt 管线只消费 `PromptMarkerSlot`。
+ */
+const SILLY_TAVERN_MARKER_SLOTS: Readonly<Record<string, PromptMarkerSlot>> = {
+  worldinfobefore: "world_info_before",
+  worldinfoafter: "world_info_after",
+  personadescription: "user_persona",
+  chardescription: "char_description",
+  charpersonality: "char_personality",
+  scenario: "scenario",
+  dialogueexamples: "dialogue_examples",
+  chathistory: "chat_history",
+};
+
+export function resolveSillyTavernMarkerSlot(
+  block: Pick<CustomPromptBlock, "marker" | "markerSlot" | "identifier" | "id">,
+): PromptMarkerSlot | undefined {
+  if (block.markerSlot) return block.markerSlot;
+  if (block.marker !== true) return undefined;
+  const key = (block.identifier || block.id || "").trim().toLowerCase();
+  return key ? SILLY_TAVERN_MARKER_SLOTS[key] : undefined;
+}
 
 /**
  * SillyTavern Prompt 预设 → 应用内部传统 Prompt 列表的解析。
@@ -54,6 +78,11 @@ export function readSillyTavernPresetPrompts(input: unknown): CustomPromptBlock[
       ? orderEntry.enabled
       : (typeof prompt.enabled === "boolean" ? prompt.enabled : true);
 
+    const isMarker = prompt.marker === true;
+    const markerSlot = isMarker
+      ? resolveSillyTavernMarkerSlot({ marker: true, identifier, id: readStringOrUndefined(prompt.id) ?? identifier })
+      : undefined;
+
     return {
       id: readStringOrUndefined(prompt.id) ?? identifier,
       identifier,
@@ -61,7 +90,8 @@ export function readSillyTavernPresetPrompts(input: unknown): CustomPromptBlock[
       role: resolvePromptRole(readStringOrUndefined(prompt.role)),
       content: readStringOrUndefined(prompt.content ?? prompt.system_prompt) ?? "",
       enabled: resolvedEnabled,
-      marker: prompt.marker === true || undefined,
+      marker: isMarker || undefined,
+      ...(markerSlot ? { markerSlot } : {}),
       system_prompt: typeof prompt.system_prompt === "boolean" ? prompt.system_prompt : undefined,
       injection_position: readOptionalNumber(prompt.injection_position),
       injection_depth: readOptionalNumber(prompt.injection_depth),
@@ -83,6 +113,7 @@ export const sillyTavernPromptPresetCodec: CompatibilityCodecDefinition = {
   version: "1.0.0",
   format: "sillytavern.prompt-preset",
   readPresetPrompts: readSillyTavernPresetPrompts,
+  resolvePromptMarkerSlot: resolveSillyTavernMarkerSlot,
 };
 
 function selectOrderedPromptEntries(

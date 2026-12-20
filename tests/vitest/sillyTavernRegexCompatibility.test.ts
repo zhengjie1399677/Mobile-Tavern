@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { applySillyTavernRegexScripts } from "../../src/compatibility/sillytavern/mvuParser";
 
 describe("SillyTavern Compatibility Regex 来源与阶段", () => {
-  it("按 global → preset → character 顺序应用脚本", () => {
+  it("按 ST 1.19.0 global → character → preset 顺序应用脚本", () => {
     const result = applySillyTavernRegexScripts(
       "x",
       {
         name: "角色",
         extensions: {
-          regex_scripts: [{ findRegex: "preset", replaceString: "character", placement: [2] }],
+          regex_scripts: [{ findRegex: "global", replaceString: "character", placement: [2] }],
         },
       },
       true,
@@ -18,11 +18,11 @@ describe("SillyTavern Compatibility Regex 来源与阶段", () => {
       undefined,
       {
         globalRegexScripts: [{ findRegex: "x", replaceString: "global", placement: [2] }],
-        presetRegexScripts: [{ findRegex: "global", replaceString: "preset", placement: [2] }],
+        presetRegexScripts: [{ findRegex: "character", replaceString: "preset", placement: [2] }],
       },
     );
 
-    expect(result).toBe("character");
+    expect(result).toBe("preset");
   });
 
   it("保留 placement 过滤，不把输出脚本应用到用户输入", () => {

@@ -49,6 +49,8 @@ export interface RegexExecutionOptions {
   depth?: number;
   isEdit?: boolean;
   signal?: AbortSignal;
+  /** 可选扩展宏替换器；未提供时回退到 {{char}}/<BOT>/{{user}}/<USER> 四项基础宏。 */
+  replaceMacros?: (text: string, sanitize: boolean) => string;
 }
 
 /**
@@ -170,9 +172,16 @@ export class RegexProvider {
  */
 function substituteMacros(
   text: string,
-  params: { charName?: string; userName?: string },
+  params: {
+    charName?: string;
+    userName?: string;
+    replaceMacros?: (text: string, sanitize: boolean) => string;
+  },
   sanitize = false,
 ): string {
+  if (params.replaceMacros) {
+    return params.replaceMacros(text, sanitize);
+  }
   const rawChar = params.charName || "";
   const rawUser = params.userName || "user";
 
@@ -192,7 +201,11 @@ function substituteMacros(
 function filterTrimStrings(
   rawString: string,
   trimStrings?: readonly string[],
-  params?: { charName?: string; userName?: string },
+  params?: {
+    charName?: string;
+    userName?: string;
+    replaceMacros?: (text: string, sanitize: boolean) => string;
+  },
 ): string {
   if (!trimStrings || trimStrings.length === 0) return rawString;
   let result = rawString;
@@ -212,13 +225,18 @@ function filterTrimStrings(
 export function runRegexScript(
   script: RegexEngineScript,
   rawString: string,
-  params: { charName?: string; userName?: string } = {},
+  params: {
+    charName?: string;
+    userName?: string;
+    replaceMacros?: (text: string, sanitize: boolean) => string;
+  } = {},
 ): string {
   if (!script || script.disabled || !script.findRegex || !rawString) {
     return rawString;
   }
 
-  const substituteMode = Number(script.substituteRegex ?? SubstituteFindRegex.RAW);
+  // 对齐 ST engine.js:398-408：substituteRegex 未指定或未知时默认不替换宏（NONE）。
+  const substituteMode = Number(script.substituteRegex);
   let regexString = script.findRegex;
 
   switch (substituteMode) {
@@ -231,7 +249,6 @@ export function runRegexScript(
       regexString = substituteMacros(regexString, params, true);
       break;
     default:
-      regexString = substituteMacros(regexString, params, false);
       break;
   }
 
@@ -293,6 +310,7 @@ export function applySillyTavernRegexEngine(
     depth,
     isEdit = false,
     signal,
+    replaceMacros,
   } = options;
 
   let processed = text;
@@ -302,13 +320,14 @@ export function applySillyTavernRegexEngine(
     if (!script || script.disabled) continue;
     checkAborted(signal);
 
-    // 1. 模式过滤（render: markdownOnly + 通用; prompt: promptOnly + 通用; store: 仅通用）
+    // 1. 模式过滤（对齐 ST engine.js:348-355：markdownOnly 与 promptOnly 同为 true 时两端各自生效；
+    //    store 模式仍只执行两者均为 false 的通用脚本）
     if (mode === "store") {
       if (script.promptOnly || script.markdownOnly) continue;
     } else if (mode === "prompt") {
-      if (script.markdownOnly) continue;
+      if (script.markdownOnly && !script.promptOnly) continue;
     } else {
-      if (script.promptOnly) continue;
+      if (script.promptOnly && !script.markdownOnly) continue;
     }
 
     // 2. 编辑态过滤
@@ -316,13 +335,13 @@ export function applySillyTavernRegexEngine(
       continue;
     }
 
-    // 3. 深度范围过滤（minDepth <= depth <= maxDepth）
+    // 3. 深度范围过滤（minDepth <= depth <= maxDepth，对齐 ST 允许 minDepth >= -1）
     if (typeof depth === "number" && !Number.isNaN(depth)) {
       if (
         script.minDepth !== undefined &&
         script.minDepth !== null &&
         !Number.isNaN(script.minDepth) &&
-        script.minDepth >= 0 &&
+        script.minDepth >= -1 &&
         depth < script.minDepth
       ) {
         continue;
@@ -354,7 +373,7 @@ export function applySillyTavernRegexEngine(
       }
     }
 
-    processed = runRegexScript(script, processed, { charName, userName });
+    processed = runRegexScript(script, processed, { charName, userName, replaceMacros });
   }
 
   return processed;

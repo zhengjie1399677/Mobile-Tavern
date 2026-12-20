@@ -14,13 +14,14 @@ import {
   RefreshCw,
   Server,
   Settings,
-  ShieldCheck,
   Sparkles,
   UserCheck,
   Wrench,
 } from "lucide-react";
 import { useUnifiedApp } from "../../UnifiedAppContext";
+import { Button } from "@/src/components/ui/button";
 import { Card, CardContent } from "@/src/components/ui/card";
+import { SegmentedTabs } from "@/src/components/ui/segmented-tabs";
 import { useKernel } from "../../contexts/KernelContext";
 import { getDeviceModel, getFreeTrialCount, useViewportSize } from "./utils";
 import { useTranslation } from "../../contexts/LanguageContext";
@@ -47,10 +48,9 @@ interface TauriWindow extends Window {
 type SettingsSectionId =
   | "connection"
   | "prompt"
-  | "appearance"
   | "persona"
+  | "appearance"
   | "memory"
-  | "host"
   | "plugins"
   | "advanced"
   | "about";
@@ -63,64 +63,89 @@ interface SettingsSectionMeta {
   experimental?: boolean;
 }
 
-const SETTINGS_SECTIONS: SettingsSectionMeta[] = [
+interface SettingsSectionGroup {
+  id: string;
+  titleKey: string;
+  sections: SettingsSectionMeta[];
+}
+
+const SETTINGS_GROUPS: SettingsSectionGroup[] = [
   {
-    id: "connection",
-    titleKey: "settings_hub.connection_title",
-    descriptionKey: "settings_hub.connection_desc",
-    icon: KeySquare,
+    id: "core",
+    titleKey: "settings_hub.group_core",
+    sections: [
+      {
+        id: "connection",
+        titleKey: "settings_hub.connection_title",
+        descriptionKey: "settings_hub.connection_desc",
+        icon: KeySquare,
+      },
+      {
+        id: "prompt",
+        titleKey: "settings_hub.prompt_title",
+        descriptionKey: "settings_hub.prompt_desc",
+        icon: MessageSquareText,
+      },
+      {
+        id: "persona",
+        titleKey: "settings_hub.persona_title",
+        descriptionKey: "settings_hub.persona_desc",
+        icon: UserCheck,
+      },
+    ],
   },
   {
-    id: "prompt",
-    titleKey: "settings_hub.prompt_title",
-    descriptionKey: "settings_hub.prompt_desc",
-    icon: MessageSquareText,
+    id: "experience",
+    titleKey: "settings_hub.group_experience",
+    sections: [
+      {
+        id: "appearance",
+        titleKey: "settings_hub.appearance_title",
+        descriptionKey: "settings_hub.appearance_desc",
+        icon: Palette,
+      },
+    ],
   },
   {
-    id: "appearance",
-    titleKey: "settings_hub.appearance_title",
-    descriptionKey: "settings_hub.appearance_desc",
-    icon: Palette,
+    id: "data_ext",
+    titleKey: "settings_hub.group_data_ext",
+    sections: [
+      {
+        id: "memory",
+        titleKey: "settings_hub.memory_title",
+        descriptionKey: "settings_hub.memory_desc",
+        icon: Database,
+      },
+      {
+        id: "plugins",
+        titleKey: "settings_hub.plugins_title",
+        descriptionKey: "settings_hub.plugins_desc",
+        icon: Wrench,
+        experimental: true,
+      },
+    ],
   },
   {
-    id: "persona",
-    titleKey: "settings_hub.persona_title",
-    descriptionKey: "settings_hub.persona_desc",
-    icon: UserCheck,
-  },
-  {
-    id: "memory",
-    titleKey: "settings_hub.memory_title",
-    descriptionKey: "settings_hub.memory_desc",
-    icon: Database,
-  },
-  {
-    id: "host",
-    titleKey: "settings_hub.host_title",
-    descriptionKey: "settings_hub.host_desc",
-    icon: Server,
-    experimental: true,
-  },
-  {
-    id: "plugins",
-    titleKey: "settings_hub.plugins_title",
-    descriptionKey: "settings_hub.plugins_desc",
-    icon: Wrench,
-    experimental: true,
-  },
-  {
-    id: "advanced",
-    titleKey: "settings_hub.advanced_title",
-    descriptionKey: "settings_hub.advanced_desc",
-    icon: Puzzle,
-  },
-  {
-    id: "about",
-    titleKey: "settings_hub.about_category_title",
-    descriptionKey: "settings_hub.about_category_desc",
-    icon: Info,
+    id: "advanced_about",
+    titleKey: "settings_hub.group_advanced_about",
+    sections: [
+      {
+        id: "advanced",
+        titleKey: "settings_hub.advanced_title",
+        descriptionKey: "settings_hub.advanced_desc",
+        icon: Puzzle,
+      },
+      {
+        id: "about",
+        titleKey: "settings_hub.about_category_title",
+        descriptionKey: "settings_hub.about_category_desc",
+        icon: Info,
+      },
+    ],
   },
 ];
+
+const SETTINGS_SECTIONS: SettingsSectionMeta[] = SETTINGS_GROUPS.flatMap((group) => group.sections);
 
 export default function SettingsTab() {
   const { t } = useTranslation();
@@ -199,14 +224,12 @@ export default function SettingsTab() {
   }));
 
   const [activeSection, setActiveSection] = React.useState<SettingsSectionId | null>(null);
-  const [pluginsSubTab, setPluginsSubTab] = React.useState<"profiles" | "tools" | "external" | "apps">("profiles");
+  const [pluginsSubTab, setPluginsSubTab] = React.useState<"profiles" | "tools" | "external" | "apps" | "host">("profiles");
   const [saveState, setSaveState] = React.useState<"idle" | "saving" | "saved">("idle");
   const [isCheckingUpdate, setIsCheckingUpdate] = React.useState(false);
   const lastApiRef = React.useRef(JSON.stringify(settings.api));
 
-  const visibleSections = SETTINGS_SECTIONS;
-  const effectiveActiveSection = activeSection;
-  const selectedSection = effectiveActiveSection ?? (isLandscape ? "connection" : null);
+  const selectedSection = activeSection ?? (isLandscape ? "connection" : null);
   const selectedMeta = SETTINGS_SECTIONS.find((section) => section.id === selectedSection);
   /**
    * 底部导航栏（48px）与安全区的让位由设置页自己的滚动内容承担。
@@ -273,23 +296,21 @@ export default function SettingsTab() {
     switch (section) {
       case "connection":
         return (
-          <div className="space-y-2">
-            <GeneralConfigSection
-              settings={settings}
-              updateSettings={updateSettings}
-              availableModels={availableModels}
-              isFetchingModels={isFetchingModels}
-              handleFetchModels={handleFetchModels}
-              testApiConnection={testApiConnection}
-              connectionStatus={connectionStatus}
-              showCustomPrompt={showCustomPrompt}
-              showCustomConfirm={showCustomConfirm}
-              getKernelService={getKernelService}
-              saveState={saveState}
-              freeCount={freeCount}
-            />
-            <PresetForm sections={["samplers"]} />
-          </div>
+          <GeneralConfigSection
+            settings={settings}
+            updateSettings={updateSettings}
+            availableModels={availableModels}
+            isFetchingModels={isFetchingModels}
+            handleFetchModels={handleFetchModels}
+            testApiConnection={testApiConnection}
+            connectionStatus={connectionStatus}
+            showCustomPrompt={showCustomPrompt}
+            showCustomConfirm={showCustomConfirm}
+            getKernelService={getKernelService}
+            saveState={saveState}
+            freeCount={freeCount}
+            samplersSlot={<PresetForm sections={["samplers"]} />}
+          />
         );
       case "prompt":
         return <PresetForm sections={["preset", "prompts", "compat", "regex"]} />;
@@ -332,79 +353,42 @@ export default function SettingsTab() {
             handleImportSillyChatHistory={handleImportSillyChatHistory}
             handlePullFromHost={handlePullFromHost}
             handlePushToHost={handlePushToHost}
-            onNavigateToHost={() => setActiveSection("host")}
-          />
-        );
-      case "host":
-        return (
-          <HostBindingSection
-            settings={settings}
-            updateSettings={updateSettings}
-            showCustomConfirm={showCustomConfirm}
-            showCustomAlert={showCustomAlert}
+            onNavigateToHost={() => {
+              setActiveSection("plugins");
+              setPluginsSubTab("host");
+            }}
           />
         );
 
       case "plugins":
         return (
           <div className="space-y-3 pb-2">
-            {/* 顶部三合一分段导航胶囊 */}
-            <div className="flex rounded-xl bg-muted/60 p-1 border border-border/50">
-              <button
-                type="button"
-                onClick={() => setPluginsSubTab("profiles")}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all text-center flex items-center justify-center gap-1.5 ${
-                  pluginsSubTab === "profiles"
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Bot className="w-3.5 h-3.5" />
-                <span>运行模式</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPluginsSubTab("tools")}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all text-center flex items-center justify-center gap-1.5 ${
-                  pluginsSubTab === "tools"
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Wrench className="w-3.5 h-3.5" />
-                <span>Tool 插件</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPluginsSubTab("apps")}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all text-center flex items-center justify-center gap-1.5 ${
-                  pluginsSubTab === "apps"
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Puzzle className="w-3.5 h-3.5" />
-                <span>扩展应用</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPluginsSubTab("external")}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all text-center flex items-center justify-center gap-1.5 ${
-                  pluginsSubTab === "external"
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Plug className="w-3.5 h-3.5" />
-                <span>外部能力</span>
-              </button>
-            </div>
+            {/* 顶部五合一分段导航胶囊（扩展与互联统一收敛） */}
+            <SegmentedTabs
+              ariaLabel={t("settings_hub.plugins_title")}
+              value={pluginsSubTab}
+              onChange={(next) => setPluginsSubTab(next)}
+              items={[
+                { id: "profiles", label: t("settings_plugins.tab_profiles"), icon: Bot },
+                { id: "tools", label: t("settings_plugins.tab_tools"), icon: Wrench },
+                { id: "apps", label: t("settings_plugins.tab_apps"), icon: Puzzle },
+                { id: "external", label: t("settings_plugins.tab_external"), icon: Plug },
+                { id: "host", label: t("settings_plugins.tab_host"), icon: Server },
+              ]}
+            />
 
-            {/* 内容按 Tab 独立挂载，彻底告别三巨头堆叠 */}
             {pluginsSubTab === "profiles" && <RuntimeProfileManagerSection />}
             {pluginsSubTab === "tools" && <ToolPluginManagerSection />}
             {pluginsSubTab === "external" && <ExternalSourceManagerSection />}
             {pluginsSubTab === "apps" && <PluginManagerSection />}
+            {pluginsSubTab === "host" && (
+              <HostBindingSection
+                settings={settings}
+                updateSettings={updateSettings}
+                showCustomConfirm={showCustomConfirm}
+                showCustomAlert={showCustomAlert}
+              />
+            )}
           </div>
         );
       case "advanced":
@@ -419,13 +403,15 @@ export default function SettingsTab() {
                   <p className="text-xs sm:text-[13px] font-bold text-foreground">{t("sandbox.title")}</p>
                   <p className="text-[11px] text-muted-foreground/75 truncate">{t("sandbox.desc")}</p>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => setActiveTab("playground")}
-                  className="h-8.5 px-3 bg-primary/10 text-primary border border-primary/30 text-xs font-semibold rounded-xl active:scale-95"
+                  className="shrink-0 border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
                 >
                   {t("settings_hub.open")}
-                </button>
+                </Button>
               </CardContent>
             </Card>
           </div>
@@ -443,15 +429,17 @@ export default function SettingsTab() {
                   <p className="text-[11px] text-muted-foreground/75">{t("settings_hub.about_product_desc")}</p>
                   <p className="mt-0.5 text-[10px] font-mono font-semibold text-muted-foreground/75">v{__APP_VERSION__}</p>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={handleCheckUpdate}
                   disabled={isCheckingUpdate}
-                  className="h-8.5 px-3 rounded-xl border border-primary/30 bg-primary/10 text-primary text-xs font-semibold flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                  className="shrink-0 border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
                 >
                   {isCheckingUpdate ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                   {isCheckingUpdate ? t("control_panel.checking") : t("control_panel.check_update")}
-                </button>
+                </Button>
               </CardContent>
             </Card>
 
@@ -477,45 +465,54 @@ export default function SettingsTab() {
 
 
   const renderSectionList = (compact: boolean) => (
-    <nav aria-label={t("settings_hub.categories")} className={`settings-category-list ${compact ? "settings-category-list-compact" : ""}`}>
-      {visibleSections.map((section) => {
-        const Icon = section.icon;
-        const selected = section.id === selectedSection;
-        return (
-          <button
-            key={section.id}
-            type="button"
-            onClick={() => setActiveSection(section.id)}
-            aria-current={selected ? "page" : undefined}
-            data-selected={selected ? "true" : "false"}
-            className={`settings-category-row w-full flex items-center text-left transition-colors active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-              compact ? "settings-category-row-compact" : ""
-            }`}
-          >
-            <span className={`flex items-center justify-center shrink-0 rounded-lg bg-primary/10 text-primary transition-colors ${
-              compact ? "w-6 h-6" : "w-7.5 h-7.5"
-            } ${selected ? "bg-primary text-primary-foreground shadow-xs" : ""}`}>
-              <Icon className={compact ? "w-3.5 h-3.5" : "w-4 h-4"} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-baseline gap-1.5">
-                <span className={`${compact ? "text-xs" : "text-xs sm:text-[13px]"} font-semibold text-foreground`}>
-                  {t(section.titleKey)}
-                </span>
-                {section.experimental && (
-                  <span className="shrink-0 rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                    {t("settings_hub.experimental")}
+    <nav aria-label={t("settings_hub.categories")} className="space-y-3">
+      {SETTINGS_GROUPS.map((group) => (
+        <div key={group.id} className="space-y-1">
+          <p className="ui-section-eyebrow">
+            {t(group.titleKey)}
+          </p>
+          <div className={`settings-category-list ${compact ? "settings-category-list-compact" : ""}`}>
+            {group.sections.map((section) => {
+              const Icon = section.icon;
+              const selected = section.id === selectedSection;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => setActiveSection(section.id)}
+                  aria-current={selected ? "page" : undefined}
+                  data-selected={selected ? "true" : "false"}
+                  className={`settings-category-row w-full flex items-center text-left transition-colors active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                    compact ? "settings-category-row-compact" : ""
+                  }`}
+                >
+                  <span className={`flex items-center justify-center shrink-0 rounded-lg bg-primary/10 text-primary transition-colors ${
+                    compact ? "w-6 h-6" : "w-7.5 h-7.5"
+                  } ${selected ? "bg-primary text-primary-foreground shadow-xs" : ""}`}>
+                    <Icon className={compact ? "w-3.5 h-3.5" : "w-4 h-4"} />
                   </span>
-                )}
-              </span>
-              <span className="text-[11px] block text-muted-foreground/75 leading-tight mt-0.5 truncate">
-                {t(section.descriptionKey)}
-              </span>
-            </span>
-            <ChevronRight className={`w-3.5 h-3.5 shrink-0 transition-transform ${selected ? "text-primary translate-x-0.5" : "text-muted-foreground/40"}`} />
-          </button>
-        );
-      })}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0 items-baseline gap-1.5">
+                      <span className={`${compact ? "text-xs" : "text-xs sm:text-[13px]"} font-semibold text-foreground`}>
+                        {t(section.titleKey)}
+                      </span>
+                      {section.experimental && (
+                        <span className="ui-status-chip ui-status-chip-warn shrink-0 font-mono">
+                          {t("settings_hub.experimental")}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[11px] block text-muted-foreground/75 leading-tight mt-0.5 truncate">
+                      {t(section.descriptionKey)}
+                    </span>
+                  </span>
+                  <ChevronRight className={`w-3.5 h-3.5 shrink-0 transition-transform ${selected ? "text-primary translate-x-0.5" : "text-muted-foreground/40"}`} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 
@@ -540,7 +537,7 @@ export default function SettingsTab() {
               {selectedMeta ? t(selectedMeta.titleKey) : t("nav.settings")}
             </h1>
             {selectedMeta?.experimental && (
-              <span className="shrink-0 rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+              <span className="ui-status-chip ui-status-chip-warn shrink-0 font-mono">
                 {t("settings_hub.experimental")}
               </span>
             )}
@@ -574,7 +571,6 @@ export default function SettingsTab() {
         </main>
       ) : (
         <main className="settings-content flex-1 min-h-0 overflow-y-auto pt-2 pb-3 custom-scrollbar" style={{ paddingBottom: bottomBarClearance }}>
-          <p className="settings-category-heading">{t("settings_hub.categories")}</p>
           {renderSectionList(false)}
         </main>
       )}

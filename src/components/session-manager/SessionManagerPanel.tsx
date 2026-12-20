@@ -179,7 +179,8 @@ export default function SessionManagerPanel({
   };
 
   const openSessionSafely = async (session: ChatSession): Promise<void> => {
-    if (!await ensureIdle()) return;
+    // 若用户点击的正是当前正在生成的会话，允许直接返回以查看进度或手动停止，避免死锁在门外。
+    if (session.id !== activeSessionId && !await ensureIdle()) return;
     onOpenSession(session);
   };
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Plus, Search, X } from "lucide-react";
+import { Button } from "@/src/components/ui/button";
 import { useUnifiedApp } from "../../UnifiedAppContext";
 import { LorebookEntry, CharacterCard } from "../../types";
 import {
@@ -195,7 +196,7 @@ export default function GlobalWorldbookTab() {
   };
 
   return (
-    <div className="px-4 pb-4 pt-1.5 space-y-5 animate-fadeIn">
+    <div className="mx-auto w-full max-w-lg px-3 py-3 space-y-3 animate-fadeIn">
       <WorldbookHeader
         activeHostId={activeHostId}
         showCustomAlert={showCustomAlert}
@@ -211,23 +212,24 @@ export default function GlobalWorldbookTab() {
           {/* 全局头部行 + 返回按钮 */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/50 pb-3 gap-2 select-none">
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={handleBackToList}
-                className="flex items-center gap-1.5 h-7 px-2.5 bg-muted hover:bg-muted/80 text-foreground text-[11px] font-bold rounded-lg border border-border/50 transition active:scale-[0.96]"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>返回目录</span>
-              </button>
+              </Button>
 
               <div className="h-4 w-[1px] bg-border/60 hidden sm:block" />
 
               <div className="flex flex-col">
-                <p className="text-xs font-extrabold text-primary flex items-center gap-1 leading-snug">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                <p className="text-xs font-bold text-primary flex items-center gap-1.5 leading-snug">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                   <span>🌎 全局通用设定集</span>
                 </p>
-                <p className="text-[9px] text-muted-foreground font-light">
+                <p className="text-[11px] text-muted-foreground">
                   常驻装配所有 AI 角色
                 </p>
               </div>
@@ -246,23 +248,28 @@ export default function GlobalWorldbookTab() {
                 className="w-full bg-input border border-border rounded-lg pl-8 p-1.5 outline-none focus:border-primary text-xs text-foreground font-medium"
               />
               {searchQuery && (
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-2 text-muted-foreground hover:text-foreground text-[10px]"
+                  className="absolute right-1.5 top-1 text-muted-foreground"
                 >
                   清除
-                </button>
+                </Button>
               )}
             </div>
 
             {editingId !== "new_inline_temp_creator" && (
-              <button
+              <Button
+                type="button"
+                size="sm"
                 onClick={startNewInlineEntry}
-                className="bg-primary hover:bg-primary/95 text-primary-foreground px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition active:scale-[0.98] shadow-sm select-none"
+                className="select-none"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>添加通用记忆</span>
-              </button>
+              </Button>
             )}
           </div>
 
@@ -273,12 +280,15 @@ export default function GlobalWorldbookTab() {
                 <p className="font-bold text-primary flex items-center gap-1">
                   ✨ 新建世界设定 · 全局共享
                 </p>
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
                   onClick={handleCancelCreator}
-                  className="text-muted-foreground hover:text-foreground"
+                  aria-label="关闭新建表单"
                 >
                   <X className="w-4 h-4" />
-                </button>
+                </Button>
               </div>
               <InlineEntryForm {...inlineEntryFormProps} />
             </div>

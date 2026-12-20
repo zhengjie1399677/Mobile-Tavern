@@ -7,6 +7,22 @@
 
 export type PromptMessageRole = "system" | "user" | "assistant";
 
+/**
+ * 提示词编排中的通用语义槽位。
+ *
+ * 由来源格式 Codec 把各自生态的 marker 标识映射为本中立枚举；
+ * 通用 Prompt 管线只识别本枚举，不反向识别特定来源的 identifier（见 `COMPAT-DATA`）。
+ */
+export type PromptMarkerSlot =
+  | "world_info_before"
+  | "world_info_after"
+  | "user_persona"
+  | "char_description"
+  | "char_personality"
+  | "scenario"
+  | "dialogue_examples"
+  | "chat_history";
+
 export interface PromptMessage {
   id?: string;
   role: PromptMessageRole;

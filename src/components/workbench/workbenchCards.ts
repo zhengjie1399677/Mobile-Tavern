@@ -1,8 +1,6 @@
 import type React from "react";
-import { HostCalendarWidget } from "./HostCalendarWidget";
-import { RussellMoodCompassWidget } from "./RussellMoodCompassWidget";
-import { ActivityRingsOrbitWidget } from "./ActivityRingsOrbitWidget";
-import { TrendSparklineWaveWidget } from "./TrendSparklineWaveWidget";
+import { ResourceOverviewWidget } from "./ResourceOverviewWidget";
+import { ApiHealthWidget } from "./ApiHealthWidget";
 import { SessionRankWidget } from "./SessionRankWidget";
 import { TokenPerformanceWidget } from "./TokenPerformanceWidget";
 import { HostStorageMetricsWidget } from "./HostStorageMetricsWidget";
@@ -23,40 +21,28 @@ export interface WorkbenchCardDefinition {
 
 export const WORKBENCH_CARDS: readonly WorkbenchCardDefinition[] = [
   {
-    id: "calendar",
-    title: "时空活跃热力日历",
-    description: "近月消息活跃热力矩阵",
-    component: HostCalendarWidget,
+    id: "resource-overview",
+    title: "资源总览与快捷维护",
+    description: "角色、会话、预设、世界书计数与快捷操作",
+    component: ResourceOverviewWidget,
   },
   {
-    id: "mood",
-    title: "心智气象罗盘",
-    description: "Russell 情绪环状罗盘",
-    component: RussellMoodCompassWidget,
-  },
-  {
-    id: "activity",
-    title: "宿主活跃脉搏",
-    description: "活跃圆环与昼夜分布",
-    component: ActivityRingsOrbitWidget,
-  },
-  {
-    id: "trend",
-    title: "7日活跃脉冲波形",
-    description: "近一周消息趋势曲线",
-    component: TrendSparklineWaveWidget,
-  },
-  {
-    id: "session-rank",
-    title: "会话活跃排行",
-    description: "按轮次 / 字数排 Top 5",
-    component: SessionRankWidget,
+    id: "api-health",
+    title: "API 与后台任务状态",
+    description: "当前模型、主机与总结/推理开关状态",
+    component: ApiHealthWidget,
   },
   {
     id: "token-performance",
     title: "Token 与生成性能",
     description: "输出 Token、耗时与 tok/s",
     component: TokenPerformanceWidget,
+  },
+  {
+    id: "session-rank",
+    title: "会话活跃排行",
+    description: "按轮次 / 字数排 Top 5",
+    component: SessionRankWidget,
   },
   {
     id: "storage",

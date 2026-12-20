@@ -7,6 +7,8 @@ interface SettingsToggleRowProps {
   onCheckedChange: (checked: boolean) => void;
   badge?: string;
   tone?: "default" | "warning" | "danger";
+  hint?: string;
+  hintTone?: "warning" | "danger";
   disabled?: boolean;
 }
 
@@ -17,6 +19,8 @@ export default function SettingsToggleRow({
   onCheckedChange,
   badge,
   tone = "default",
+  hint,
+  hintTone = "warning",
   disabled = false,
 }: SettingsToggleRowProps) {
   const badgeClass = tone === "warning"
@@ -37,6 +41,11 @@ export default function SettingsToggleRow({
           {badge && <span className={badgeClass}>{badge}</span>}
         </div>
         <p className="text-[11px] leading-relaxed text-muted-foreground/75">{description}</p>
+        {hint && (
+          <p className={`text-[11px] font-medium leading-relaxed ${hintTone === "danger" ? "text-destructive" : "text-amber-600 dark:text-amber-400"}`}>
+            {hint}
+          </p>
+        )}
       </div>
       <Switch
         aria-label={label}

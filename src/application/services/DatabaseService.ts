@@ -495,6 +495,8 @@ export class DatabaseService implements IDatabaseService<
         const processedStarter = this.getCompatibilityRuntime()?.transformText({
           text: formattedStarter,
           character,
+          isAiMessage: true,
+          charName: character.name,
           mode: "store",
         }) ?? formattedStarter;
         mvuVariables = scriptService.parseMvuMessage(processedStarter, mvuVariables);
@@ -553,6 +555,8 @@ export class DatabaseService implements IDatabaseService<
         const processedStarter = this.getCompatibilityRuntime()?.transformText({
           text: starterMessage,
           character,
+          isAiMessage: true,
+          charName: character.name,
           mode: "store",
         }) ?? starterMessage;
         mvuVariables = scriptService.parseMvuMessage(processedStarter, mvuVariables);

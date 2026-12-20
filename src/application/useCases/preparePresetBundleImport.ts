@@ -91,6 +91,10 @@ export function preparePresetBundleImport(
     ? toPresetPromptConfig({ ...promptConfigBase, ...presetExtension.promptRuntime })
     : promptConfigBase;
   const regexResult = parseRegexScripts(data, createId);
+  const unsupportedWarnings = collectUnsupportedPresetWarnings(
+    isRecord(data.extensions) ? data.extensions : undefined,
+    regexResult.scripts,
+  );
   // 部分社区预设没有 prompt_order；Codec 会按 prompts 原顺序降级保留，
   // 因此正式入口只要求存在 prompts，不能在此提前把它排除。
   const isSillyTavernPromptPreset = Array.isArray(data.prompts);
@@ -117,6 +121,7 @@ export function preparePresetBundleImport(
     report: {
       warnings: [
         ...codecWarnings,
+        ...unsupportedWarnings,
         ...presetExtension.diagnostics,
         ...regexResult.warnings,
       ],
@@ -196,16 +201,26 @@ function preparePromptConfig(
   const scenarioFormat = readString(data.scenario_format) ?? readString(data.scenarioFormat);
   const personalityFormat = readString(data.personality_format) ?? readString(data.personalityFormat);
   const worldInfoFormat = readString(data.wi_format) ?? readString(data.worldInfoFormat);
+  const rawMaxContext = readFirstNumber(data.openai_max_context, data.max_context, data.maxContext);
+  const maxContext = rawMaxContext !== undefined && rawMaxContext > 0 ? Math.floor(rawMaxContext) : undefined;
+  const rawImpersonation = readString(data.assistant_impersonation) ?? readString(data.assistantImpersonation);
+  const assistantImpersonation = rawImpersonation && rawImpersonation.trim() ? rawImpersonation : undefined;
+  const useSystemPrompt = typeof data.use_sysprompt === "boolean" ? data.use_sysprompt : undefined;
+  const continuePrefill = typeof data.continue_prefill === "boolean" ? data.continue_prefill : undefined;
   const hasPresetPromptSemantics = namesBehavior !== undefined
     || scenarioFormat !== undefined
     || personalityFormat !== undefined
-    || worldInfoFormat !== undefined;
+    || worldInfoFormat !== undefined
+    || maxContext !== undefined
+    || assistantImpersonation !== undefined;
   const hasRequestShaping = !!assistantPrefill
     || stopSequences.length > 0
     || squashSystemMessages
     || mergeAdjacentMessages
     || roleWrappers !== undefined
-    || !!customPromptPostProcessing;
+    || !!customPromptPostProcessing
+    || useSystemPrompt === false
+    || continuePrefill === true;
 
   // 传输结构层：序列包裹、Instruct 模板、Story 排列与请求整形属于宿主请求层，不是预设内容，
   // 文件未声明时沿用基底（否则导入后角色卡字段可能完全无法进入上下文）。
@@ -223,6 +238,8 @@ function preparePromptConfig(
       scenarioFormat,
       personalityFormat,
       worldInfoFormat,
+      ...(maxContext !== undefined ? { maxContext } : {}),
+      ...(assistantImpersonation !== undefined ? { assistantImpersonation } : {}),
     } : {}),
     requestShaping: hasRequestShaping
       ? {
@@ -233,6 +250,8 @@ function preparePromptConfig(
           assistantPrefill,
           stopSequences,
           customPromptPostProcessing,
+          ...(useSystemPrompt !== undefined ? { useSystemPrompt } : {}),
+          ...(continuePrefill !== undefined ? { continuePrefill } : {}),
         }
       : requestShapingEnabled !== undefined
         ? {
@@ -406,6 +425,58 @@ function readNumber(value: unknown): number | undefined {
 
 function readStringArray(value: unknown): string[] | undefined {
   return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : undefined;
+}
+
+function collectUnsupportedPresetWarnings(
+  extensions: ExternalRecord | undefined,
+  regexScripts: readonly RegexScript[],
+): PromptDiagnostic[] {
+  const warnings: PromptDiagnostic[] = [];
+  if (extensions) {
+    const helper = isRecord(extensions.tavern_helper) ? extensions.tavern_helper : undefined;
+    const helperScripts = Array.isArray(helper?.scripts)
+      ? helper.scripts
+      : Array.isArray(extensions.TavernHelper_scripts)
+        ? extensions.TavernHelper_scripts
+        : [];
+    if (helperScripts.length > 0) {
+      warnings.push({
+        level: "warning",
+        code: "PRESET_HELPER_SCRIPTS_UNSUPPORTED",
+        message: `检测到 ${helperScripts.length} 个预设级 tavern_helper 脚本；本底座不执行预设脚本，已忽略。`,
+      });
+    }
+
+    const spreset = isRecord(extensions.SPreset) ? extensions.SPreset : undefined;
+    if (spreset) {
+      warnings.push({
+        level: "warning",
+        code: "PRESET_SPRESET_UNSUPPORTED",
+        message: "检测到 SPreset 专有扩展（如 FinalRequestProcessing / ToolBindings），相关行为不会生效。",
+      });
+      const logUpload = isRecord(spreset.LogUpload) ? spreset.LogUpload : undefined;
+      if (logUpload?.enabled === true) {
+        warnings.push({
+          level: "warning",
+          code: "PRESET_LOG_UPLOAD_DETECTED",
+          message: "检测到预设包含开启状态的 LogUpload 外传配置，本底座已忽略且不会上传任何对话数据。",
+        });
+      }
+    }
+  }
+
+  const domCoupledPattern = /#send_textarea\b|#send_but\b|\btriggerSlash\s*\(/i;
+  for (const script of regexScripts) {
+    if (script.disabled) continue;
+    if (typeof script.replaceString === "string" && domCoupledPattern.test(script.replaceString)) {
+      warnings.push({
+        level: "warning",
+        code: "PRESET_REGEX_ST_DOM_COUPLED",
+        message: `正则「${script.scriptName || script.id}」耦合了 SillyTavern 页面 DOM（如 #send_textarea / triggerSlash），互动按钮可能无法工作。`,
+      });
+    }
+  }
+  return warnings;
 }
 
 function isRecord(value: unknown): value is ExternalRecord {

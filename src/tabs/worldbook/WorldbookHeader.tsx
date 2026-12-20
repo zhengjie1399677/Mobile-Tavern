@@ -1,6 +1,9 @@
 import React from "react";
 import { Archive, Book, Upload, Plus } from "lucide-react";
 import { useTranslation } from "../../contexts/LanguageContext";
+import { Button } from "@/src/components/ui/button";
+import { buttonVariants } from "@/src/components/ui/button";
+import { cn } from "@/src/lib/utils";
 
 export interface WorldbookHeaderProps {
   activeHostId: string;
@@ -27,28 +30,30 @@ export default function WorldbookHeader({
 }: WorldbookHeaderProps) {
   const { t } = useTranslation();
   return (
-    <div className="min-h-12 border-b border-border/80 pb-2 mb-2 shrink-0 flex items-center justify-between select-none">
-      <div>
-        <h1 className="text-base font-extrabold flex items-center gap-1.5 text-foreground tracking-tight">
-          <Book className="w-4 h-4 text-primary" /> {t("worldbook.title")}
+    <div className="min-h-11 border-b border-border/60 pb-2.5 shrink-0 flex items-center justify-between gap-2 select-none">
+      <div className="min-w-0">
+        <h1 className="text-sm font-bold flex items-center gap-1.5 text-foreground tracking-tight">
+          <Book className="w-4 h-4 text-primary shrink-0" />
+          <span className="truncate">{t("worldbook.title")}</span>
         </h1>
-        <p className="text-[10px] text-muted-foreground mt-0.5 font-light">
+        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
           {t("worldbook.subtitle")}
         </p>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
         {activeHostId === "list" && onCreateCustomWorldbook && (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onCreateCustomWorldbook}
-            className="bg-card hover:bg-muted/40 border border-border text-[11px] text-foreground h-7 px-2.5 rounded-lg transition font-bold flex items-center gap-1 shadow-sm active:scale-[0.98]"
           >
-            <Plus className="w-3 h-3 text-primary" />
+            <Plus className="w-3.5 h-3.5 text-primary" />
             <span>{t("worldbook.new")}</span>
-          </button>
+          </Button>
         )}
-        <label className="cursor-pointer bg-card hover:bg-muted/40 border border-border text-[11px] text-foreground h-7 px-2.5 rounded-lg transition font-bold flex items-center gap-1 shadow-sm active:scale-[0.98]">
-          <Upload className="w-3 h-3 text-primary" />
+        <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer")}>
+          <Upload className="w-3.5 h-3.5 text-primary" />
           <span>{t("worldbook.import")}</span>
           <input
             type="file"
@@ -57,8 +62,10 @@ export default function WorldbookHeader({
             className="hidden"
           />
         </label>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={async (e) => {
             if (activeHostId === "list") {
               e.preventDefault();
@@ -69,11 +76,10 @@ export default function WorldbookHeader({
               await onExportLorebookJSON();
             }
           }}
-          className="bg-card hover:bg-muted/40 border border-border text-[11px] text-foreground h-7 px-2.5 rounded-lg transition font-bold flex items-center gap-1 shadow-sm active:scale-[0.98]"
         >
-          <Archive className="w-3 h-3 text-primary" />
+          <Archive className="w-3.5 h-3.5 text-primary" />
           <span>{t("worldbook.export")}</span>
-        </button>
+        </Button>
       </div>
     </div>
   );

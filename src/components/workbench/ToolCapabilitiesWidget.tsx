@@ -41,6 +41,8 @@ import { useUnifiedApp } from "../../UnifiedAppContext";
 import { useOptionalKernel } from "../../contexts/KernelContext";
 import { setExternalCapabilitiesEnabled } from "../../application/externalSources/externalCapabilityGate";
 import { Switch } from "@/src/components/ui/switch";
+import { Button } from "@/src/components/ui/button";
+import { SegmentedTabs } from "@/src/components/ui/segmented-tabs";
 
 interface ToolCapabilitiesWidgetProps {
   className?: string;
@@ -459,62 +461,40 @@ export const ToolCapabilitiesWidget: React.FC<ToolCapabilitiesWidgetProps> = ({
   return (
     <div
       data-ui="tool-capabilities-widget"
-      className={`relative overflow-hidden rounded-2xl border border-white/10 bg-card/40 p-3.5 backdrop-blur-xl shadow-[0_8px_32px_0_rgba(0,0,0,0.3)] transition-all ${className}`}
+      className={`relative overflow-hidden rounded-2xl border border-border/75 bg-card p-3.5 shadow-sm transition-all ${className}`}
     >
-      {/* 顶部晶体高光线 */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent" />
-
       {/* 头部标题与简洁分类切签 */}
-      <div className="mb-2.5 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Globe className="h-4 w-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-xs font-bold tracking-tight text-foreground">扩展能力</h3>
-            <p className="text-[10px] text-muted-foreground">第三方 MCP 与宿主 Tool</p>
+            <p className="truncate text-[11px] text-muted-foreground">第三方 MCP 与宿主 Tool</p>
           </div>
         </div>
 
-        {/* 紧凑切换胶囊 (默认 MCP) */}
-        <div className="flex rounded-lg border border-white/10 bg-black/20 p-0.5 text-[10px]">
-          <button
-            type="button"
-            onClick={() => setActiveTab("mcp")}
-            className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-medium transition-all ${
-              activeTab === "mcp"
-                ? "bg-cyan-500/20 text-cyan-300 shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Globe className="h-2.5 w-2.5" />
-            <span>MCP</span>
-            <span className="font-mono text-[9px] opacity-70">({mcpSources.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("plugin")}
-            className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-medium transition-all ${
-              activeTab === "plugin"
-                ? "bg-purple-500/20 text-purple-300 shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Wrench className="h-2.5 w-2.5" />
-            <span>插件</span>
-            <span className="font-mono text-[9px] opacity-70">({displayPlugins.length})</span>
-          </button>
-        </div>
+        <SegmentedTabs
+          ariaLabel="扩展能力分类"
+          value={activeTab}
+          onChange={(next) => setActiveTab(next)}
+          items={[
+            { id: "mcp", label: `MCP (${mcpSources.length})`, icon: Globe },
+            { id: "plugin", label: `插件 (${displayPlugins.length})`, icon: Wrench },
+          ]}
+          className="shrink-0"
+        />
       </div>
 
       {/* 1. MCP 外部能力视界（默认展示） */}
       {activeTab === "mcp" && (
         <div className="space-y-2">
           {/* 总开关：默认关闭。关闭时不连接任何来源、聊天界面也不出现 MCP 入口。 */}
-          <div className="flex items-start justify-between gap-3 rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-2.5">
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-2.5">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold text-foreground">启用外部能力（MCP）</p>
-              <p className="mt-0.5 text-[9.5px] leading-relaxed text-muted-foreground">
+              <p className="text-xs font-bold text-foreground">启用外部能力（MCP）</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                 默认关闭。开启后聊天快捷栏才出现 MCP 入口，且只能在聊天里手动调用（模型不会自动调用）。
               </p>
             </div>
@@ -532,21 +512,23 @@ export const ToolCapabilitiesWidget: React.FC<ToolCapabilitiesWidgetProps> = ({
           </div>
 
           {!externalCapabilitiesEnabled ? (
-            <div className="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-white/10 p-3 text-center text-[11px] text-muted-foreground">
+            <div className="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-border/70 p-3 text-center text-[11px] text-muted-foreground">
               外部能力已关闭。打开上方开关后才能接入 / 启用 MCP 来源。
             </div>
           ) : mcpSources.length === 0 ? (
-            <div className="flex min-h-16 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 p-3 text-center text-xs text-muted-foreground">
-              <Sparkles className="mb-1 h-4 w-4 text-cyan-400/60" />
+            <div className="flex min-h-16 flex-col items-center justify-center rounded-xl border border-dashed border-border/70 p-3 text-center text-xs text-muted-foreground">
+              <Sparkles className="mb-1 h-4 w-4 text-primary/70" />
               <span>{mcpLoading ? "正在读取 MCP 状态..." : "暂无已接入的第三方 MCP 服务"}</span>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setIsImportModalOpen(true)}
-                className="mt-2 flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-bold text-cyan-300 hover:bg-cyan-500/25 active:scale-95"
+                className="mt-2 border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-3.5 w-3.5" />
                 接入第三方 MCP
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -563,7 +545,7 @@ export const ToolCapabilitiesWidget: React.FC<ToolCapabilitiesWidgetProps> = ({
                 return (
                   <div
                     key={source.id}
-                    className="overflow-hidden rounded-xl border border-white/5 bg-white/5 transition-all hover:bg-white/8"
+                    className="overflow-hidden rounded-xl border border-border/65 bg-muted/25 transition-colors hover:bg-muted/40"
                   >
                     {/* 极简主行：单行紧凑展示 */}
                     <div className="flex items-center justify-between gap-2 p-2">
@@ -581,50 +563,50 @@ export const ToolCapabilitiesWidget: React.FC<ToolCapabilitiesWidgetProps> = ({
                             !source.enabled
                               ? "bg-muted-foreground/40"
                               : isConnected
-                              ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]"
+                              ? "bg-primary"
                               : failureMsg
-                              ? "bg-rose-400 shadow-[0_0_6px_rgba(251,113,133,0.6)]"
-                              : "bg-amber-400"
+                              ? "bg-destructive"
+                              : "bg-muted-foreground"
                           }`}
                         />
 
                         {/* 标题与紧凑徽标 */}
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-xs font-semibold text-foreground">
                               {source.displayName}
                             </span>
                             {isConnected && toolCount > 0 && (
-                              <span className="rounded bg-cyan-500/10 px-1 py-0.2 text-[9px] font-mono font-medium text-cyan-300 border border-cyan-500/20">
+                              <span className="ui-status-chip-info">
                                 {toolCount} 工具
                               </span>
                             )}
                             {latency !== undefined && (
                               <span
-                                className={`rounded px-1 py-0.2 text-[9px] font-mono font-medium border ${
+                                className={
                                   latency < 300
-                                    ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                                    ? "ui-status-chip-ok"
                                     : latency < 1000
-                                    ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
-                                    : "bg-rose-500/10 text-rose-300 border-rose-500/20"
-                                }`}
+                                    ? "ui-status-chip-warn"
+                                    : "ui-status-chip-danger"
+                                }
                               >
                                 {latency}ms
                               </span>
                             )}
                             {failureMsg && (
-                              <span className="rounded bg-rose-500/10 px-1 py-0.2 text-[9px] font-medium text-rose-300 border border-rose-500/20">
+                              <span className="ui-status-chip-danger">
                                 异常
                               </span>
                             )}
                           </div>
-                          <p className="truncate text-[10px] text-muted-foreground">
+                          <p className="truncate text-[11px] text-muted-foreground">
                             {source.endpoint}
                           </p>
                         </div>
 
                         {/* 展开指示箭头 */}
-                        <div className="text-muted-foreground/60 transition-transform">
+                        <div className="text-muted-foreground/70 transition-transform">
                           {isExpanded ? (
                             <ChevronDown className="h-3.5 w-3.5" />
                           ) : (
@@ -634,36 +616,34 @@ export const ToolCapabilitiesWidget: React.FC<ToolCapabilitiesWidgetProps> = ({
                       </button>
 
                       {/* 右侧启停切换 */}
-                      <button
+                      <Button
                         type="button"
+                        variant={source.enabled ? "secondary" : "outline"}
+                        size="xs"
                         onClick={() => handleToggleMcpSource(source)}
-                        className={`flex h-6 items-center gap-1 rounded-md px-2 text-[10px] font-bold transition-all active:scale-95 shrink-0 ${
-                          source.enabled
-                            ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25"
-                            : "border border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
-                        }`}
+                        className={source.enabled ? "ui-status-chip-ok h-6 shrink-0 px-2" : "shrink-0"}
                       >
                         {source.enabled ? (
                           <>
-                            <Check className="h-2.5 w-2.5" />
+                            <Check className="h-3 w-3" />
                             已启用
                           </>
                         ) : (
                           <>
-                            <Power className="h-2.5 w-2.5" />
+                            <Power className="h-3 w-3" />
                             停用
                           </>
                         )}
-                      </button>
+                      </Button>
                     </div>
 
                     {/* 二次展开详情（点击展开后查看工具与诊断） */}
                     {isExpanded && (
-                      <div className="border-t border-white/5 bg-black/20 p-2.5 space-y-2 text-xs">
+                      <div className="space-y-2 border-t border-border/50 bg-background/50 p-2.5 text-xs">
                         {/* 异常警示信息 */}
                         {failureMsg && (
-                          <div className="flex items-start gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/10 p-2 text-[10px] text-rose-300">
-                            <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          <div className="flex items-start gap-1.5 rounded-lg border border-destructive/25 bg-destructive/10 p-2 text-[11px] text-destructive">
+                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                             <div className="flex-1 break-all">
                               <p className="font-semibold">连接异常：</p>
                               <p>{failureMsg}</p>
@@ -674,65 +654,69 @@ export const ToolCapabilitiesWidget: React.FC<ToolCapabilitiesWidgetProps> = ({
                         {/* 工具清单概览与单工具沙盒测试按钮 */}
                         {snapshot?.tools && snapshot.tools.length > 0 ? (
                           <div>
-                            <p className="text-[10px] font-medium text-muted-foreground mb-1">
+                            <p className="mb-1 text-[11px] font-medium text-muted-foreground">
                               已发现工具 ({snapshot.tools.length})：
                             </p>
                             <div className="flex flex-wrap gap-1.5">
                               {snapshot.tools.map((t) => (
                                 <div
                                   key={t.qualifiedName}
-                                  className="flex items-center gap-1 rounded-md bg-white/5 pl-2 pr-1 py-0.5 text-[9px] font-mono text-cyan-200 border border-white/10 hover:border-cyan-400/30 transition-all"
+                                  className="flex items-center gap-1 rounded-md border border-border/70 bg-card pl-2 pr-1 py-0.5 text-[11px] font-mono text-foreground"
                                 >
                                   <span title={t.description || t.qualifiedName}>
                                     {t.localName}
                                   </span>
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="xs"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleOpenToolTest(source, t);
                                     }}
-                                    className="flex items-center gap-0.5 rounded px-1 py-0.2 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 active:scale-95 transition-colors"
+                                    className="h-5 px-1.5 text-primary hover:bg-primary/10"
                                     title="测试此工具"
                                   >
-                                    <Play className="h-2 w-2" />
+                                    <Play className="h-2.5 w-2.5" />
                                     <span>测试</span>
-                                  </button>
+                                  </Button>
                                 </div>
                               ))}
                             </div>
                           </div>
                         ) : isConnected ? (
-                          <p className="text-[10px] text-muted-foreground">
+                          <p className="text-[11px] text-muted-foreground">
                             已连通，尚未发现暴露的工具
                           </p>
                         ) : null}
 
                         {/* 操作栏 */}
-                        <div className="flex items-center justify-between pt-1 text-[10px]">
-                          <span className="text-muted-foreground font-mono">
+                        <div className="flex items-center justify-between pt-1 text-[11px]">
+                          <span className="font-mono text-muted-foreground">
                             协议世代: {source.era}
                           </span>
                           <div className="flex items-center gap-1.5">
-                            <button
+                            <Button
                               type="button"
+                              variant="outline"
+                              size="xs"
                               disabled={isProbing}
                               onClick={() => handleProbeMcpSource(source)}
-                              className="flex items-center gap-1 rounded border border-white/10 bg-white/5 px-2 py-1 text-foreground hover:bg-white/10 active:scale-95"
                             >
                               <RefreshCw
-                                className={`h-2.5 w-2.5 ${isProbing ? "animate-spin" : ""}`}
+                                className={`h-3 w-3 ${isProbing ? "animate-spin" : ""}`}
                               />
                               {isProbing ? "探测中..." : "重新探测"}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
+                              variant="destructive"
+                              size="xs"
                               onClick={() => handleDeleteMcpSource(source)}
-                              className="flex items-center gap-0.5 rounded border border-rose-500/20 bg-rose-500/10 px-1.5 py-1 text-rose-300 hover:bg-rose-500/20 active:scale-95"
                             >
-                              <Trash2 className="h-2.5 w-2.5" />
+                              <Trash2 className="h-3 w-3" />
                               删除
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       </div>
@@ -742,28 +726,31 @@ export const ToolCapabilitiesWidget: React.FC<ToolCapabilitiesWidgetProps> = ({
               })}
 
               {/* 底部快捷导入入口与巡检测速 */}
-              <div className="pt-1 flex items-center justify-between">
-                <span className="text-[10px] text-muted-foreground font-mono">
+              <div className="flex items-center justify-between pt-1">
+                <span className="font-mono text-[11px] text-muted-foreground">
                   {activeMcpCount} / {mcpSources.length} 来源已启用
                 </span>
                 <div className="flex items-center gap-1.5">
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="xs"
                     disabled={isPingingAll || activeMcpCount === 0}
                     onClick={handlePingAll}
-                    className="flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[10px] font-medium text-foreground hover:bg-white/10 active:scale-95 disabled:opacity-50"
                   >
-                    <Gauge className={`h-3 w-3 ${isPingingAll ? "animate-spin text-cyan-400" : ""}`} />
+                    <Gauge className={`h-3 w-3 ${isPingingAll ? "animate-spin text-primary" : ""}`} />
                     <span>{isPingingAll ? "测速中..." : "一键巡检"}</span>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="xs"
                     onClick={() => setIsImportModalOpen(true)}
-                    className="flex items-center gap-1 rounded-md border border-cyan-500/25 bg-cyan-500/10 px-2 py-1 text-[10px] font-semibold text-cyan-300 hover:bg-cyan-500/20 active:scale-95"
+                    className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
                   >
                     <Plus className="h-3 w-3" />
                     接入第三方 MCP
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -783,7 +770,7 @@ export const ToolCapabilitiesWidget: React.FC<ToolCapabilitiesWidgetProps> = ({
                 <span className="font-semibold text-foreground">
                   {pluginsLoading ? "正在读取插件状态..." : "暂无可用的 Tool 插件"}
                 </span>
-                <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed">
+                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
                   系统已预置 DeepSeek 联网检索、Brave 搜索、设备时间与本地实用小工具。
                 </p>
               </div>
@@ -792,67 +779,66 @@ export const ToolCapabilitiesWidget: React.FC<ToolCapabilitiesWidgetProps> = ({
                 {displayPlugins.map((plugin) => (
                   <div
                     key={plugin.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/5 p-2 transition-all hover:bg-white/8"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border/65 bg-muted/25 p-2 transition-colors hover:bg-muted/40"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-xs font-semibold text-foreground">
                           {plugin.manifest.name}
                         </span>
-                        <span className="rounded bg-white/10 px-1 py-0.2 text-[9px] font-mono text-muted-foreground">
+                        <span className="ui-status-chip">
                           v{plugin.manifest.version}
                         </span>
                         {plugin.sourceVerification?.trustLevel === "official" && (
-                          <span className="flex items-center gap-0.5 rounded-full bg-cyan-500/10 px-1.5 py-0.2 text-[9px] font-medium text-cyan-400 border border-cyan-500/20">
+                          <span className="ui-status-chip-info">
                             <ShieldCheck className="h-2.5 w-2.5" />
                             官方
                           </span>
                         )}
                       </div>
-                      <p className="truncate text-[10px] text-muted-foreground">
+                      <p className="truncate text-[11px] text-muted-foreground">
                         {plugin.manifest.description || "无描述"}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {plugin.manifest.credentials && plugin.manifest.credentials.length > 0 && (
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="icon-xs"
                           onClick={() => void handleConfigureCredential(plugin)}
-                          className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground transition-all active:scale-95"
                           title="配置密钥"
                           aria-label={`配置 ${plugin.manifest.name} 密钥`}
                         >
-                          <Key className="h-2.5 w-2.5 text-cyan-400" />
-                        </button>
+                          <Key className="h-3 w-3 text-primary" />
+                        </Button>
                       )}
 
-                      <button
+                      <Button
                         type="button"
+                        variant={plugin.enabled ? "secondary" : "outline"}
+                        size="xs"
                         onClick={() => handleTogglePlugin(plugin)}
-                        className={`flex h-6 items-center gap-1 rounded-md px-2 text-[10px] font-bold transition-all active:scale-95 ${
-                          plugin.enabled
-                            ? "border border-purple-500/30 bg-purple-500/15 text-purple-400 hover:bg-purple-500/25"
-                            : "border border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
-                        }`}
+                        className={plugin.enabled ? "ui-status-chip-ok h-6 px-2" : ""}
                       >
                         {plugin.enabled ? (
                           <>
-                            <Check className="h-2.5 w-2.5" />
+                            <Check className="h-3 w-3" />
                             已启用
                           </>
                         ) : (
                           <>
-                            <Power className="h-2.5 w-2.5" />
+                            <Power className="h-3 w-3" />
                             停用
                           </>
                         )}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ))}
                 <div className="pt-1 text-right">
-                  <span className="text-[10px] text-muted-foreground font-mono">
+                  <span className="font-mono text-[11px] text-muted-foreground">
                     {activePluginsCount} / {displayPlugins.length} 插件已启用
                   </span>
                 </div>

@@ -56,6 +56,7 @@ const DialogueHistoryView = ({
 }: DialogueHistoryViewProps) => {
   const kernel = useOptionalKernel();
   const {
+    activeTab,
     activeCharacter,
     activeSession,
     settings,
@@ -72,6 +73,7 @@ const DialogueHistoryView = ({
     messageHydrationStatus,
     hydrateSessionMessages,
   } = useUnifiedApp((state) => ({
+    activeTab: state.activeTab,
     activeCharacter: state.activeCharacter,
     activeSession: state.activeSession,
     settings: state.settings,
@@ -163,7 +165,12 @@ const DialogueHistoryView = ({
     getScrollElement: () => scrollContainerRef.current,
     estimateSize: () => 400,
     overscan: 5,
-    measureElement: (element) => element.getBoundingClientRect().height,
+    // 离屏 Keep-Alive（display: none）期间 getBoundingClientRect().height 会返回 0，
+    // 绝不能把 0 写入尺寸缓存导致重新进入聊天页时整列消息压扁/空白。
+    measureElement: (element) => {
+      const height = element.getBoundingClientRect().height;
+      return height > 0 ? height : 400;
+    },
     getItemKey: (index) => messagesToRender[index]?.id ?? index,
     anchorTo: isEditingAnyMessage ? undefined : "end",
     followOnAppend: isEditingAnyMessage ? false : "auto",
@@ -172,6 +179,32 @@ const DialogueHistoryView = ({
   });
 
   const positionedSessionIdRef = React.useRef<string | null>(null);
+  const prevActiveTabRef = React.useRef<string>(activeTab);
+  React.useLayoutEffect(() => {
+    const wasHidden = prevActiveTabRef.current !== "chat";
+    prevActiveTabRef.current = activeTab;
+    if (activeTab !== "chat" || !wasHidden) return;
+    const sessionId = activeSession?.id;
+    if (!sessionId || messageHydrationStatus !== "ready" || messagesToRender.length === 0) return;
+    // 从 display: none 切回可见时，强制虚拟列表按真实视口重测尺寸，避免残留 0 高度导致空白。
+    const rafId = window.requestAnimationFrame(() => {
+      virtualizer.measure();
+      if (!isEditingAnyMessage) {
+        virtualizer.scrollToEnd({ behavior: "auto" });
+      }
+      markInitialPositionReady(sessionId);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [
+    activeTab,
+    activeSession?.id,
+    isEditingAnyMessage,
+    markInitialPositionReady,
+    messageHydrationStatus,
+    messagesToRender.length,
+    virtualizer,
+  ]);
+
   React.useLayoutEffect(() => {
     const sessionId = activeSession?.id;
     if (

@@ -247,6 +247,8 @@ export interface MemoryConfig {
   recallTimeoutMs?: number;
 }
 
+import type { PromptMarkerSlot } from "./domain/prompts/promptAssemblyTypes";
+
 export interface CustomPromptBlock {
   id: string;
   name: string;
@@ -256,6 +258,8 @@ export interface CustomPromptBlock {
   identifier?: string;
   order?: number;
   marker?: boolean;
+  /** 经 Codec 归一化后的通用语义槽位；用于按 `prompt_order` 交错编排。 */
+  markerSlot?: PromptMarkerSlot;
   system_prompt?: boolean;
   injection_position?: number;
   injection_depth?: number;
@@ -294,6 +298,10 @@ export interface PromptRequestShapingConfig {
    * `semi` / `strict` / `single` 会把中段 system 消息改写为 user，避免部分端点拒收。
    */
   customPromptPostProcessing?: string;
+  /** SillyTavern `use_sysprompt`：显式为 `false` 时将全部 `system` 消息降级为 `user`。 */
+  useSystemPrompt?: boolean;
+  /** SillyTavern `continue_prefill`：续写模式下允许保留末条 assistant 续写位。 */
+  continuePrefill?: boolean;
 }
 
 export interface PromptConfig {
@@ -316,6 +324,10 @@ export interface PromptConfig {
   scenarioFormat?: string;
   personalityFormat?: string;
   worldInfoFormat?: string;
+  /** SillyTavern `openai_max_context`：预设级上下文窗口上限（token）；仅在用户未显式配置全局上限时生效。 */
+  maxContext?: number;
+  /** SillyTavern `assistant_impersonation`：替写/代答模式提示词模板。 */
+  assistantImpersonation?: string;
   /**
    * 「系统提示词」伪条目的显示名。
    *

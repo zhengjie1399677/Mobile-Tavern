@@ -1,10 +1,17 @@
 import type React from "react";
 import { Brain, Check, ChevronDown, Copy } from "lucide-react";
 import { useTranslation } from "../../../contexts/LanguageContext";
+import { useOptionalKernel } from "../../../contexts/KernelContext";
+import { useUnifiedApp } from "../../../UnifiedAppContext";
+import {
+  KernelServices,
+  type ICompatibilityRuntimeService,
+} from "../../../application/serviceContracts";
 import type { Message } from "../../../types";
 
 interface ReasoningBlockProps {
   message: Message;
+  messageIndex?: number;
   isStreaming: boolean;
   isSending: boolean;
   expandedIds: Record<string, boolean>;
@@ -15,6 +22,7 @@ interface ReasoningBlockProps {
 
 export function ReasoningBlock({
   message,
+  messageIndex,
   isStreaming,
   isSending,
   expandedIds,
@@ -23,7 +31,36 @@ export function ReasoningBlock({
   setCopiedIds,
 }: ReasoningBlockProps) {
   const { t } = useTranslation();
-  const reasoning = message.reasoningContent;
+  const kernel = useOptionalKernel();
+  const { activeCharacter, activeSession, settings } = useUnifiedApp((state) => ({
+    activeCharacter: state.activeCharacter,
+    activeSession: state.activeSession,
+    settings: state.settings,
+  }));
+  const rawReasoning = message.reasoningContent;
+  if (!rawReasoning) return null;
+
+  const compatibilityRuntime = kernel?.hasService(KernelServices.CompatibilityRuntime)
+    ? kernel.getService<ICompatibilityRuntimeService>(KernelServices.CompatibilityRuntime)
+    : null;
+  const totalMessages = activeSession?.messages?.length ?? 0;
+  const depth = messageIndex !== undefined && totalMessages > 0
+    ? Math.max(0, totalMessages - 1 - messageIndex)
+    : undefined;
+  const reasoning = compatibilityRuntime
+    ? compatibilityRuntime.transformText({
+      text: rawReasoning,
+      character: activeCharacter ?? null,
+      mode: "display",
+      placement: 6,
+      isAiMessage: true,
+      charName: activeCharacter?.name,
+      userName: settings.userName || "user",
+      depth,
+      globalRegexScripts: settings.globalRegexScripts,
+      presetRegexScripts: settings.presetRegexScripts,
+    })
+    : rawReasoning;
   if (!reasoning) return null;
 
   const isExpanded = expandedIds[message.id];

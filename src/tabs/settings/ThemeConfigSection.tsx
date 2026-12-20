@@ -6,6 +6,7 @@ import {
   CardTitle,
   CardContent,
 } from "@/src/components/ui/card";
+import { Button } from "@/src/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -335,23 +336,26 @@ export default function ThemeConfigSection({
                 {Math.round((settings.ambientGlowIntensity ?? 0.6) * 100)}%
               </span>
               {(settings.ambientGlowIntensity ?? 0.6) > 0 ? (
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="xs"
                   onClick={() => updateSettings(prev => ({ ...prev, ambientGlowIntensity: 0 }))}
-                  className="rounded-md border border-border/60 bg-card/50 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground hover:text-foreground active:scale-95"
                   title="一键切换为纯色背景"
                 >
                   一键纯色
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="xs"
                   onClick={() => updateSettings(prev => ({ ...prev, ambientGlowIntensity: 0.6 }))}
-                  className="rounded-md border border-primary/40 bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/25 active:scale-95"
+                  className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
                   title="恢复默认流光"
                 >
                   恢复流光
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -522,13 +526,10 @@ export default function ThemeConfigSection({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-bold text-foreground truncate">{theme.name}</span>
-                        <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 border border-border/50 rounded-md bg-muted text-muted-foreground shrink-0">
+                        <span className="ui-status-chip shrink-0">
                           v{theme.version}
                         </span>
-                        <span className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${theme.isDark
-                          ? "bg-slate-700/50 text-slate-200"
-                          : "bg-amber-100/60 text-amber-800"
-                          }`}>
+                        <span className={`shrink-0 ${theme.isDark ? "ui-status-chip-info" : "ui-status-chip-warn"}`}>
                           {theme.isDark ? t("theme.dark") : t("theme.light")}
                         </span>
                       </div>
@@ -537,53 +538,57 @@ export default function ThemeConfigSection({
                       )}
                     </div>
                     <div className="flex w-full items-center justify-end gap-1 sm:w-auto shrink-0">
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon"
                         onClick={() => {
                           setEditingTheme(theme);
                           setEditorOpen(true);
                         }}
-                        className="w-8 h-8 rounded-md border border-border bg-muted hover:bg-primary/10 hover:text-primary hover:border-primary/20 text-muted-foreground transition flex items-center justify-center shrink-0"
                         title="编辑此主题"
                       >
                         <Edit className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant={isCurrent ? "secondary" : "outline"}
+                        size="icon"
                         onClick={() => handleApplyTheme(theme)}
                         disabled={isCurrent}
-                        className={`w-8 h-8 rounded-md border transition flex items-center justify-center shrink-0 ${isCurrent
-                          ? "bg-primary/15 border-primary/30 text-primary cursor-default"
-                          : "bg-muted hover:bg-primary/10 hover:text-primary hover:border-primary/20 text-muted-foreground"
-                          }`}
+                        className={isCurrent ? "border-primary/30 bg-primary/15 text-primary" : ""}
                         title={isCurrent ? "当前已应用" : "应用此主题"}
                       >
                         <Check className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon"
                         onClick={() => handleExportTheme(theme)}
-                        className="w-8 h-8 rounded-md border border-border bg-muted hover:bg-primary/10 hover:text-primary hover:border-primary/20 text-muted-foreground transition flex items-center justify-center shrink-0"
                         title="导出为 .tavern-theme.json"
                       >
                         <Download className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon"
                         onClick={() => void handleExportThemeZip(theme)}
-                        className="w-8 h-8 rounded-md border border-primary/20 bg-primary/10 hover:bg-primary/20 text-primary transition flex items-center justify-center shrink-0"
+                        className="border-primary/25 bg-primary/10 text-primary hover:bg-primary/15"
                         title="打包导出为包含多媒体素材的 ZIP 压缩包"
                       >
                         <FolderArchive className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="destructive"
+                        size="icon"
                         onClick={() => handleDeleteTheme(theme)}
-                        className="w-8 h-8 rounded-md border border-destructive/20 bg-destructive/10 hover:bg-destructive/20 text-destructive transition flex items-center justify-center shrink-0"
                         title="删除此主题"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 );

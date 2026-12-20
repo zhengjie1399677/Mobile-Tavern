@@ -286,6 +286,8 @@ export class ScriptService implements IScriptService<CharacterCard, ChatSession>
           text: messageContent,
           character,
           isAiMessage: isAi,
+          charName: character.name,
+          depth: 0,
           mode: "store",
           signal: signal ?? this.abortController?.signal,
         }) ?? messageContent;
@@ -382,6 +384,8 @@ export class ScriptService implements IScriptService<CharacterCard, ChatSession>
         text: content,
         character,
         isAiMessage: true,
+        charName: character.name,
+        depth: Math.max(0, messages.length - 1 - messages.indexOf(message)),
         mode: "store",
         signal: signal ?? this.abortController?.signal,
       }) ?? content;

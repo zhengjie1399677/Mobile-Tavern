@@ -58,10 +58,12 @@ export interface SillyTavernRegexTransformOptions {
   readonly depth?: number;
   readonly isEdit?: boolean;
   readonly placement?: number;
+  readonly replaceMacros?: (text: string, sanitize: boolean) => string;
 }
 
 /**
- * 应用 SillyTavern 的 global → preset → character Regex 来源顺序。
+ * 应用 SillyTavern 1.19.0 的 global(0) → character/scoped(1) → preset(2) Regex 来源顺序
+ * （见 public/scripts/extensions/regex/engine.js SCRIPT_TYPES）。
  * 该编排只属于 Compatibility Runtime；通用文本处理不感知这些来源。
  */
 export function applySillyTavernRegexScripts(
@@ -81,8 +83,8 @@ export function applySillyTavernRegexScripts(
     : {};
   const mergedScripts = mergeRegexScripts(
     options.globalRegexScripts,
-    options.presetRegexScripts,
     extensions.regex_scripts,
+    options.presetRegexScripts,
   );
   return applySillyTavernRegexEngine(
     text,
@@ -96,6 +98,7 @@ export function applySillyTavernRegexScripts(
       depth: options.depth,
       isEdit: options.isEdit,
       placement: options.placement,
+      replaceMacros: options.replaceMacros,
     },
   );
 }

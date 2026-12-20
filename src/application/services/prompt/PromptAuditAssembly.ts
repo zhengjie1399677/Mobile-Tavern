@@ -22,6 +22,7 @@ export interface BuildTurnPromptAuditInput {
   /** 角色专属世界书条目，用于标注注入来源。 */
   characterEntries?: readonly LorebookEntry[];
   sections: readonly PromptAuditSection[];
+  droppedSectionIds?: readonly string[];
   systemInstruction: string;
   history: ReadonlyArray<{ content: string }>;
   userInput?: string;
@@ -40,6 +41,9 @@ export function buildTurnPromptAudit(input: BuildTurnPromptAuditInput): PromptAu
     allEntries: input.allEntries,
     characterEntryIds,
     sections: input.sections,
+    ...(input.droppedSectionIds && input.droppedSectionIds.length > 0
+      ? { droppedSectionIds: input.droppedSectionIds }
+      : {}),
     systemChars: input.systemInstruction.length,
     historyChars: input.history.reduce((sum, item) => sum + item.content.length, 0),
     userInputChars: (input.userInput ?? "").length,

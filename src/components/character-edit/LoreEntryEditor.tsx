@@ -18,7 +18,7 @@ export default function LoreEntryEditor({
     <div className="space-y-3 text-xs bg-muted/20 p-3 rounded-lg border border-border">
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="block text-[10px] text-muted-foreground mb-1 font-bold">
+          <label className="block text-[11px] text-muted-foreground mb-1 font-bold">
             {t("lore_editor.label_comment")}
           </label>
           <input
@@ -35,7 +35,7 @@ export default function LoreEntryEditor({
           />
         </div>
         <div>
-          <label className="block text-[10px] text-muted-foreground mb-1 font-bold">
+          <label className="block text-[11px] text-muted-foreground mb-1 font-bold">
             {t("lore_editor.label_keys")}
           </label>
           <input
@@ -60,7 +60,7 @@ export default function LoreEntryEditor({
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="block text-[10px] text-muted-foreground mb-1 font-bold">
+          <label className="block text-[11px] text-muted-foreground mb-1 font-bold">
             {t("lore_editor.label_secondary_keys")}
           </label>
           <input
@@ -83,7 +83,7 @@ export default function LoreEntryEditor({
           />
         </div>
         <div>
-          <label className="block text-[10px] text-muted-foreground mb-1 font-bold">
+          <label className="block text-[11px] text-muted-foreground mb-1 font-bold">
             {t("lore_editor.label_selective_logic")}
           </label>
           <select
@@ -105,7 +105,7 @@ export default function LoreEntryEditor({
         </div>
       </div>
       <div>
-        <label className="block text-[10px] text-muted-foreground mb-1 font-bold">
+        <label className="block text-[11px] text-muted-foreground mb-1 font-bold">
           {t("lore_editor.label_content")}
         </label>
         <textarea
@@ -123,7 +123,7 @@ export default function LoreEntryEditor({
       </div>
 
       <div className="flex flex-wrap gap-x-3 gap-y-1 p-1.5 bg-muted/20 border border-border/20 rounded">
-        <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer select-none">
+        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
           <input
             type="checkbox"
             checked={!!editingLoreEntry.useRegex}
@@ -137,7 +137,7 @@ export default function LoreEntryEditor({
           />
           <span>{t("lore_editor.checkbox_regex")}</span>
         </label>
-        <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer select-none">
+        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
           <input
             type="checkbox"
             checked={!!editingLoreEntry.addMemo}
@@ -151,7 +151,7 @@ export default function LoreEntryEditor({
           />
           <span>{t("lore_editor.checkbox_memo")}</span>
         </label>
-        <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer select-none">
+        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
           <input
             type="checkbox"
             checked={!!editingLoreEntry.constant}
@@ -165,7 +165,7 @@ export default function LoreEntryEditor({
           />
           <span>{t("lore_editor.checkbox_constant")}</span>
         </label>
-        <label className="flex items-center gap-1 text-[10px] text-rose-400 cursor-pointer select-none">
+        <label className="flex items-center gap-1.5 text-[11px] text-destructive cursor-pointer select-none">
           <input
             type="checkbox"
             checked={!!editingLoreEntry.disabled}
@@ -181,7 +181,7 @@ export default function LoreEntryEditor({
         </label>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[10px]">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
         <div>
           <label className="block text-muted-foreground mb-0.5">
             {t("lore_editor.label_position")}
@@ -266,10 +266,10 @@ export default function LoreEntryEditor({
       </div>
 
       <div className="p-2 bg-muted/20 border border-border/30 rounded space-y-2">
-        <div className="text-[10px] font-bold text-muted-foreground">
+        <div className="text-[11px] font-bold text-muted-foreground">
           {t("lore_editor.timed_recursion_title")}
         </div>
-        <div className="grid grid-cols-3 gap-2 text-[10px]">
+        <div className="grid grid-cols-3 gap-2 text-[11px]">
           <div>
             <label className="block text-muted-foreground mb-0.5">
               {t("lore_editor.label_sticky")}
@@ -325,7 +325,7 @@ export default function LoreEntryEditor({
             />
           </div>
         </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px]">
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px]">
           <label className="flex items-center gap-1 text-muted-foreground cursor-pointer select-none">
             <input
               type="checkbox"

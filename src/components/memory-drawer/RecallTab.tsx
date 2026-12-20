@@ -88,7 +88,9 @@ function RecallTab({ activeSession, updateSessionMetadata, lastRecalledMemories,
                 }[source.key] ?? source.label}</p>
                 <p className="mt-0.5 text-[8px] text-muted-foreground">
                   {source.included ? t("recall_tab.packet_included") : source.dropped ? t("recall_tab.packet_dropped") : t("recall_tab.packet_not_included")}
-                  · {source.count}
+                  · {source.totalCount && source.totalCount > source.count
+                    ? `${source.count}/${source.totalCount}`
+                    : source.count}
                 </p>
               </div>
             ))}

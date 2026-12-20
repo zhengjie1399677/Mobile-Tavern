@@ -1,16 +1,12 @@
+import { useState, type ReactNode } from "react";
 import {
-  Activity,
-  AlertCircle,
-  CheckCircle2,
-  KeySquare,
   Mic,
   Palette,
-  RefreshCw,
-  Sparkles,
   Volume2,
   Wifi,
 } from "lucide-react";
 import { Accordion } from "@/src/components/ui/accordion";
+import { SegmentedTabs, type SegmentedTabItem } from "@/src/components/ui/segmented-tabs";
 import type { UnifiedAppContextProps } from "../../UnifiedAppContext";
 import { useTranslation } from "../../contexts/LanguageContext";
 import AsrConfigSection from "./AsrConfigSection";
@@ -33,7 +29,10 @@ export interface GeneralConfigSectionProps
   > {
   saveState: SaveState;
   freeCount: number;
+  samplersSlot?: ReactNode;
 }
+
+type ConnectionSubTab = "api" | "samplers" | "image" | "voice";
 
 export default function GeneralConfigSection({
   settings,
@@ -48,8 +47,10 @@ export default function GeneralConfigSection({
   getKernelService,
   saveState,
   freeCount,
+  samplersSlot,
 }: GeneralConfigSectionProps) {
   const { t } = useTranslation();
+  const [subTab, setSubTab] = useState<ConnectionSubTab>("api");
 
   const isTesting = Boolean(connectionStatus?.testing);
   const isConnected = connectionStatus?.success === true;
@@ -62,8 +63,8 @@ export default function GeneralConfigSection({
 
   return (
     <div className="settings-connection-page space-y-2.5">
-      {/* 顶部活跃连接极简紧凑状态栏 */}
-      <section className="rounded-xl border border-border/70 bg-card/60 px-3 py-2 backdrop-blur-md shadow-xs flex items-center justify-between gap-2">
+      {/* 顶部活跃连接极简紧凑状态栏（点击微标直达对应子页签） */}
+      <section className="rounded-xl border border-border/70 bg-card/85 px-3 py-2 shadow-xs flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
             <Wifi className="h-3 w-3" />
@@ -73,27 +74,17 @@ export default function GeneralConfigSection({
               {activeProfile ? activeProfile.name : "当前端点"}
             </span>
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.2 text-[10px] font-semibold font-mono shrink-0 ${
+              className={`ui-status-chip font-mono shrink-0 ${
                 isConnected
-                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                  ? "ui-status-chip-ok"
                   : isFailed
-                    ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+                    ? "ui-status-chip-danger"
                     : isTesting
-                      ? "bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 animate-pulse"
-                      : "bg-muted/40 text-muted-foreground border border-border/40"
+                      ? "ui-status-chip-info animate-pulse"
+                      : ""
               }`}
             >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isConnected
-                    ? "bg-emerald-500"
-                    : isFailed
-                      ? "bg-rose-500"
-                      : isTesting
-                        ? "bg-sky-500 animate-ping"
-                        : "bg-muted-foreground/60"
-                }`}
-              />
+              <span className="settings-status-dot" aria-hidden="true" />
               {isTesting ? "测试中" : isConnected ? "已连接" : isFailed ? "连接异常" : "待测试"}
             </span>
             <span className="text-[11px] font-mono text-muted-foreground/75 truncate hidden sm:inline" title={currentModelName}>
@@ -102,63 +93,86 @@ export default function GeneralConfigSection({
           </div>
         </div>
 
-        {/* 快速多模态状态微标 */}
+        {/* 快速多模态状态微标（点击跳转对应子页签） */}
         <div className="flex items-center gap-1 shrink-0">
-          <span
-            className={`flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-md border ${
-              settings.imageGenApi?.enabled
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 font-semibold"
-                : "bg-muted/20 text-muted-foreground/50 border-transparent font-normal"
+          <button
+            type="button"
+            onClick={() => setSubTab("image")}
+            className={`ui-status-chip transition-opacity hover:opacity-100 ${
+              settings.imageGenApi?.enabled ? "ui-status-chip-ok" : "opacity-65"
             }`}
             title={`生图: ${settings.imageGenApi?.enabled ? "已开启" : "已关闭"}`}
           >
             <Palette className="h-3 w-3" />
             <span>生图</span>
-          </span>
-          <span
-            className={`flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-md border ${
-              settings.ttsConfig?.enabled
-                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 font-semibold"
-                : "bg-muted/20 text-muted-foreground/50 border-transparent font-normal"
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab("voice")}
+            className={`ui-status-chip transition-opacity hover:opacity-100 ${
+              settings.ttsConfig?.enabled ? "ui-status-chip-warn" : "opacity-65"
             }`}
             title={`TTS: ${settings.ttsConfig?.enabled ? "已开启" : "已关闭"}`}
           >
             <Volume2 className="h-3 w-3" />
             <span>TTS</span>
-          </span>
-          <span
-            className={`flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-md border ${
-              settings.asrConfig?.enabled
-                ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25 font-semibold"
-                : "bg-muted/20 text-muted-foreground/50 border-transparent font-normal"
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab("voice")}
+            className={`ui-status-chip transition-opacity hover:opacity-100 ${
+              settings.asrConfig?.enabled ? "ui-status-chip-info" : "opacity-65"
             }`}
             title={`ASR: ${settings.asrConfig?.enabled ? "已开启" : "已关闭"}`}
           >
             <Mic className="h-3 w-3" />
             <span>ASR</span>
-          </span>
+          </button>
         </div>
       </section>
 
-      {/* 4 大核心服务配置折叠卡片组 */}
-      <Accordion defaultValue={["api-config"]} className="settings-connection-stack">
-        <ApiConfigSection
-          settings={settings}
-          updateSettings={updateSettings}
-          availableModels={availableModels}
-          isFetchingModels={isFetchingModels}
-          handleFetchModels={handleFetchModels}
-          testApiConnection={testApiConnection}
-          connectionStatus={connectionStatus}
-          showCustomPrompt={showCustomPrompt}
-          showCustomConfirm={showCustomConfirm}
-          saveState={saveState}
-          freeCount={freeCount}
-        />
-        <ImageGenConfigSection settings={settings} updateSettings={updateSettings} />
-        <TtsConfigSection settings={settings} updateSettings={updateSettings} getKernelService={getKernelService} />
-        <AsrConfigSection settings={settings} updateSettings={updateSettings} />
-      </Accordion>
+      {/* 分段导航：一次只展开一类配置，告别 5 张大卡片堆叠 */}
+      <SegmentedTabs
+        ariaLabel={t("settings_hub.connection_title")}
+        value={subTab}
+        onChange={(next) => setSubTab(next)}
+        items={[
+          { id: "api", label: t("settings_conn.tab_api") },
+          ...(samplersSlot ? [{ id: "samplers" as const, label: t("settings_conn.tab_samplers") }] : []),
+          { id: "image", label: t("settings_conn.tab_image") },
+          { id: "voice", label: t("settings_conn.tab_voice") },
+        ] satisfies SegmentedTabItem<ConnectionSubTab>[]}
+      />
+
+      {subTab === "api" && (
+        <Accordion defaultValue={["api-config"]} className="settings-connection-stack">
+          <ApiConfigSection
+            settings={settings}
+            updateSettings={updateSettings}
+            availableModels={availableModels}
+            isFetchingModels={isFetchingModels}
+            handleFetchModels={handleFetchModels}
+            testApiConnection={testApiConnection}
+            connectionStatus={connectionStatus}
+            showCustomPrompt={showCustomPrompt}
+            showCustomConfirm={showCustomConfirm}
+            saveState={saveState}
+            freeCount={freeCount}
+          />
+        </Accordion>
+      )}
+      {subTab === "samplers" && samplersSlot}
+      {subTab === "image" && (
+        <Accordion defaultValue={["image-gen-config"]} className="settings-connection-stack">
+          <ImageGenConfigSection settings={settings} updateSettings={updateSettings} />
+        </Accordion>
+      )}
+      {subTab === "voice" && (
+        <Accordion defaultValue={["tts-config", "asr-config"]} className="settings-connection-stack">
+          <TtsConfigSection settings={settings} updateSettings={updateSettings} getKernelService={getKernelService} />
+          <AsrConfigSection settings={settings} updateSettings={updateSettings} />
+        </Accordion>
+      )}
     </div>
   );
 }

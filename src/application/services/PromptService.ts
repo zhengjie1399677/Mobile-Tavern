@@ -1,14 +1,17 @@
 import { IPromptService, IKernel, IKernelService, KernelServices } from "../serviceContracts";
 import { CharacterCard, ChatSession, UserSettings, LorebookEntry, Message, TableMemorySheet } from "../../types";
 import { DEFAULT_REPLY_CHOICES_EXAMPLE, DEFAULT_REPLY_SUGGESTIONS_PROMPT } from "../../defaults/suggestionsPrompt";
-import {
-  DEFAULT_REASONING_GUIDANCE_PROMPT,
-  DEFAULT_TABLE_MEMORY_PROMPT,
-} from "../../defaults/promptTemplates";
+import { DEFAULT_TABLE_MEMORY_PROMPT } from "../../defaults/promptTemplates";
 import { PromptBuilder } from "./prompt/PromptBuilder";
 import { PromptCompiler } from "./prompt/PromptCompiler";
 import { RuntimeContext } from "./prompt/types";
-import { ModelCapabilityRegistry } from "./llmCompatibility";
+import { resolveEffectiveContextWindow } from "./prompt/contextWindow";
+import { hasOrderedMarkerBlocks } from "./prompt/PromptOrderAssembly";
+import {
+  buildOrderedRoleplayPromptAssembly,
+  createMarkerSlotResolver,
+  MEMORY_EXTRACTION_PROTOCOL_TEXT,
+} from "./prompt/PromptOrderRunner";
 import type { ICompatibilityRuntimeService } from "../compatibility/contracts";
 import {
   createPromptMacroVariableScope,
@@ -20,16 +23,29 @@ import {
   getTableMemoryColumnDefinitions,
 } from "../../domain/memory/tableMemorySchema";
 import {
+  buildPromptMacroParams,
+  collectOutletNodes,
+  expandOutletMacros,
+} from "./prompt/PromptMacroBuiltins";
+import {
   applyPresetFieldFormat,
+  buildPostHistoryInjectionNodes,
   buildPresetPromptPlan,
   insertPresetRoleMessages,
 } from "./prompt/PresetPromptCompatibility";
 import type { PromptAssemblyResult } from "./prompt/PromptAssemblyResult";
 import type { ContextContribution } from "../../domain/contextSources/contracts";
-import { formatRecalledMemoriesSection } from "./prompt/PromptMemorySection";
+import {
+  buildStoryTimelineSummaryText,
+  formatRecalledMemoriesSection,
+  formatTableMemorySection,
+} from "./prompt/PromptMemorySection";
 import { readRecalledMemoriesFromContributions } from "../contextSources/memoryContextContribution";
 import { applyInChatPromptNodes, buildPromptRequestMessages, shapePromptRequest } from "./prompt/PromptRequestShaper";
-import { checkPromptAssemblyAborted } from "./prompt/PromptAssemblySupport";
+import {
+  buildOutputExampleSectionContent,
+  checkPromptAssemblyAborted,
+} from "./prompt/PromptAssemblySupport";
 import { Logger } from "../../utils/logger";
 import { isDirectApiCharacter } from "../../domain/agents/directApiMode";
 import { buildDirectApiPromptAssembly } from "./prompt/DirectApiPromptAssembly";
@@ -38,21 +54,19 @@ import { resolveWorldInfoBudgetChars } from "../../domain/lorebookBudget";
 import type { LorebookAuditReport } from "../../domain/lorebookAudit";
 import { matchWorldInfoEntries, resolveTurnWorldInfo } from "./prompt/promptWorldInfo";
 import { withTurnAudit } from "./prompt/PromptAuditAssembly";
-import { collectPromptAuditSections } from "./prompt/PromptAuditSections";
+import { buildPromptAuditSectionsFromNodes } from "./prompt/PromptAuditSections";
+import {
+  formatPromptChatHistory,
+  selectPromptHistoryMessages,
+  type FormattedPromptHistoryMessage,
+} from "./prompt/PromptHistoryFormatter";
+import { buildNonRoleplayPromptAssembly } from "./prompt/PromptNonRoleplayAssembly";
 import {
   cleanPromptNameForApi,
   estimatePromptTokens,
   sanitizePromptName,
 } from "./prompt/PromptTextUtils";
 const logger = Logger.create("PromptService");
-
-function hasConfiguredRegexScripts(character: CharacterCard, settings: UserSettings): boolean {
-  const characterScripts = character.extensions?.regex_scripts;
-  return (Array.isArray(characterScripts) && characterScripts.length > 0)
-    || (characterScripts !== null && typeof characterScripts === "object")
-    || (settings.globalRegexScripts?.length ?? 0) > 0
-    || (settings.presetRegexScripts?.length ?? 0) > 0;
-}
 
 /**
  * 提示词编译与组装服务
@@ -160,15 +174,7 @@ export class PromptService implements IPromptService<CharacterCard, ChatSession,
       ?? readRecalledMemoriesFromContributions(params.contextContributions)
       ?? [];
 
-    const macroParams: PromptMacroParams = {
-      char: character.name,
-      user: settings.userName || "user",
-      description: character.description || "无",
-      personality: character.personality || "无",
-      scenario: character.scenario || "无",
-      userPersona: settings.userInfo || "无",
-      mes_example: character.mes_example || "",
-    };
+    const macroParams: PromptMacroParams = buildPromptMacroParams(character, chat, settings, userInput);
 
     // 必须早于其他编排路径，确保严格直连不受任何角色或全局设定影响。
     if (isDirectApiCharacter(character)) return buildDirectApiPromptAssembly(chat, userInput);
@@ -178,6 +184,37 @@ export class PromptService implements IPromptService<CharacterCard, ChatSession,
     // 变量宏属于兼容语义，这里只做一次组装用的工作集，播种自会话变量权威，不新增存储。
     macroParams.variableScope = createPromptMacroVariableScope(this.getCompatibilityState(chat));
 
+    const compatibilityRuntime = this.getCompatibilityRuntime();
+    const resolveMarkerSlot = createMarkerSlotResolver(compatibilityRuntime);
+    if (
+      settings.promptConfig?.roleplayMode !== false
+      && hasOrderedMarkerBlocks(settings.promptConfig?.customPrompts, resolveMarkerSlot)
+    ) {
+      return buildOrderedRoleplayPromptAssembly({
+        character,
+        chat,
+        userInput,
+        settings,
+        globalLorebook,
+        recalledForPrompt,
+        macroParams,
+        generationType,
+        operationSignal,
+        compatibilityRuntime,
+        compatibilityState: this.getCompatibilityState(chat),
+        resolveMarkerSlot,
+        replaceMacros: (text, p) => this.replaceMacros(text, p),
+        estimateTokens: (text) => this.estimateTokens(text),
+        cleanNameForApi: (name, fallback) => this.cleanNameForApi(name, fallback),
+        initDefaultTableSheets: (characterName) => {
+          if (!this.kernel.hasService(KernelServices.Memory)) return [];
+          type MemoryStateTableLike = { initDefaultSheets(characterName: string): TableMemorySheet[] };
+          type MemoryServiceLike = IKernelService & { getStateTable(): MemoryStateTableLike };
+          return this.kernel.getService<MemoryServiceLike>(KernelServices.Memory).getStateTable().initDefaultSheets(characterName);
+        },
+      });
+    }
+
     // 预设条目按来源顺序整体求值一次，再分流为核心规则、角色消息与按 depth 注入的节点。
     const presetPlan = buildPresetPromptPlan(
       settings.promptConfig,
@@ -185,208 +222,32 @@ export class PromptService implements IPromptService<CharacterCard, ChatSession,
       replacePromptMacros,
       macroParams,
     );
-    const presetInjectionNodes = presetPlan.inChatNodes;
+    const presetInjectionNodes = [
+      ...presetPlan.inChatNodes,
+      ...buildPostHistoryInjectionNodes(
+        character,
+        settings.promptConfig,
+        presetPlan.forbidPostHistoryOverride,
+        replacePromptMacros,
+        macroParams,
+      ),
+    ];
 
     if (settings.promptConfig?.roleplayMode === false) {
-      const { recentTurns } = settings.memory;
-      const totalRawMessages = chat.messages ? [...chat.messages] : [];
-      let activeMessagesToSend: Message[] = [];
-
-      if (totalRawMessages.length > 0) {
-        const validChatMessages = totalRawMessages;
-        const firstMsg = validChatMessages[0];
-        const isFirstMsgGreeting = firstMsg && firstMsg.sender === "assistant";
-
-        if (validChatMessages.length > recentTurns) {
-          if (isFirstMsgGreeting) {
-            activeMessagesToSend = [
-              firstMsg,
-              ...validChatMessages.slice(-(recentTurns - 1))
-            ];
-          } else {
-            activeMessagesToSend = validChatMessages.slice(-recentTurns);
-          }
-        } else {
-          activeMessagesToSend = validChatMessages;
-        }
-      }
-
-      const rawHistory = activeMessagesToSend.map((msg) => {
-        let role: "user" | "model" | "assistant" = "user";
-        let content = msg.content;
-        // 发送给 AI 时应用 promptOnly 正则清理（如隐藏 <StatusPlaceHolderImpl/> 和 <UpdateVariable> 块）
-        if (hasConfiguredRegexScripts(character, settings)) {
-          const isAi = msg.sender === "assistant";
-          content = this.getCompatibilityRuntime()?.transformText({
-            text: content,
-            character,
-            isAiMessage: isAi,
-            depth: chat.messages.length - 1 - chat.messages.indexOf(msg),
-            charName: character.name,
-            userName: settings.userName,
-            mode: "prompt",
-            signal: operationSignal,
-            globalRegexScripts: settings.globalRegexScripts,
-            presetRegexScripts: settings.presetRegexScripts,
-          }) ?? content;
-        }
-        const name = msg.sender === "assistant"
-          ? this.cleanNameForApi(character.name, "char")
-          : (msg.sender === "user" ? this.cleanNameForApi(settings.userName, "user") : undefined);
-
-        if (msg.sender === "assistant") {
-          role = settings.api.type === "openai-compat" ? "assistant" : "model";
-          if (settings.promptConfig?.instructTemplate !== "default") {
-            const prefix = this.replaceMacros(
-              settings.promptConfig?.assistantPrefix || "",
-              macroParams,
-            );
-            const suffix = this.replaceMacros(
-              settings.promptConfig?.assistantSuffix || "",
-              macroParams,
-            );
-            content = `${prefix}${content}${suffix}`;
-          } else {
-            // 保持内容整洁，不在前面加名字以防止脚本格式偏置
-          }
-        } else if (msg.sender === "system") {
-          role = "user";
-          content = msg.content;
-        } else {
-          role = "user";
-          const msgContent = content;
-          if (settings.promptConfig?.instructTemplate !== "default") {
-            const prefix = this.replaceMacros(
-              settings.promptConfig?.userPrefix || "",
-              macroParams,
-            );
-            const suffix = this.replaceMacros(
-              settings.promptConfig?.userSuffix || "",
-              macroParams,
-            );
-            content = `${prefix}${msgContent}${suffix}`;
-          } else {
-            content = msgContent;
-          }
-        }
-
-        return {
-          role,
-          name,
-          content,
-        };
-      });
-
-      const chatHistory: typeof rawHistory = [];
-      for (const item of rawHistory) {
-        if (chatHistory.length > 0 && chatHistory[chatHistory.length - 1].role === item.role) {
-          chatHistory[chatHistory.length - 1].content += "\n\n" + item.content;
-        } else {
-          chatHistory.push({
-            role: item.role,
-            name: item.name,
-            content: item.content,
-          });
-        }
-      }
-
-      let cleanSystem = "";
-      if (character.system_prompt) {
-        cleanSystem += `${this.replaceMacros(character.system_prompt, macroParams)}\n\n`;
-      }
-      const diagsVal = this.replaceMacros(character.mes_example || "", macroParams);
-      if (diagsVal) {
-        cleanSystem += `=== Dialogue Examples ===\n${diagsVal}\n\n`;
-      }
-      if (settings.userInfo) {
-        cleanSystem += `=== User Persona ===\n${this.replaceMacros(settings.userInfo, macroParams)}\n\n`;
-      }
-
-      const { entries: activeEntries, allEntries, report: lorebookAudit } = resolveTurnWorldInfo({
-        character, chat, userInput, settings, globalLorebook,
-        resolver: this.getCompatibilityRuntime()?.getWorldInfoResolver() ?? null,
-        variables: this.getCompatibilityState(chat),
-      });
-      const compatibilityRuntime = this.getCompatibilityRuntime();
-      const hasCompatibilityWorldInfo = Boolean(compatibilityRuntime?.getWorldInfoResolver());
-      const hasVariableListEntry = activeEntries.some(e =>
-        e.content && /\{\{format_message_variable::/i.test(e.content)
-      );
-      const compatibilityWorldInfo = hasCompatibilityWorldInfo
-        ? compatibilityRuntime?.buildPromptSections({
-          character,
-          chat,
-          settings,
-          hasVariableListEntry,
-          userInput,
-          triggeredLorebookEntries: activeEntries,
-          variableScope: macroParams.variableScope,
-        })
-          .filter((node) => node.id.startsWith("sillytavern_world_info_"))
-          .map((node) => node.content)
-          .join("\n\n")
-        : "";
-
-      if (activeEntries.length > 0) {
-        const lore = compatibilityWorldInfo || activeEntries.map((e) => e.content).join("\n\n");
-        cleanSystem += `=== Reference Lore ===\n${lore}\n\n`;
-      }
-
-      const modelName = (settings.api?.modelName || "").toLowerCase();
-      const isDeepSeek = modelName.includes("deepseek") || modelName.includes("r1") || modelName.includes("reasoner");
-      const enableGuidance = settings.promptConfig?.enableReasoningGuidance !== undefined
-        ? settings.promptConfig.enableReasoningGuidance
-        : isDeepSeek;
-      const reasoningGuidance = enableGuidance
-        ? `\n\n${settings.promptConfig?.reasoningGuidancePrompt || DEFAULT_REASONING_GUIDANCE_PROMPT}\n`
-        : "";
-
-      let finalSystem = cleanSystem.trim();
-      if (settings.enableReplySuggestions) {
-        finalSystem += `\n\n${settings.replySuggestionsPrompt || DEFAULT_REPLY_SUGGESTIONS_PROMPT}`;
-      }
-
-      const systemInstruction = (finalSystem + reasoningGuidance).trim();
-      const compatibilityNodes = compatibilityRuntime?.buildPromptSections({
+      return buildNonRoleplayPromptAssembly({
         character,
         chat,
+        userInput,
         settings,
-        hasVariableListEntry,
-        userInput,
-        triggeredLorebookEntries: activeEntries,
-        variableScope: macroParams.variableScope,
-      }) ?? [];
-      const promptMessages = applyInChatPromptNodes(
-        buildPromptRequestMessages(
-          systemInstruction,
-          chatHistory,
-          settings.api.sendNames,
-          settings.promptConfig?.namesBehavior,
-        ),
-        [...compatibilityNodes, ...presetInjectionNodes],
-      );
-      const shaped = shapePromptRequest(
-        promptMessages,
-        settings.promptConfig.requestShaping,
-      );
-      return withTurnAudit({
-        version: 1,
-        systemInstruction,
-        dynamicInstruction: "",
-        history: chatHistory,
-        userInput,
-        messages: shaped.messages,
-        diagnostics: [],
-        traces: [],
-        stopSequences: shaped.stopSequences,
-        requestShaping: shaped.report,
-      }, {
-        sessionId: chat.id,
+        globalLorebook,
+        macroParams,
+        presetInjectionNodes,
         generationType,
-        report: lorebookAudit,
-        allEntries,
-        characterEntries: character.lorebookEntries,
-        sections: [],
+        operationSignal,
+        compatibilityRuntime: this.getCompatibilityRuntime(),
+        variables: this.getCompatibilityState(chat),
+        replaceMacros: (text, p) => this.replaceMacros(text, p),
+        cleanNameForApi: (name, fallback) => this.cleanNameForApi(name, fallback),
       });
     }
 
@@ -512,7 +373,7 @@ export class PromptService implements IPromptService<CharacterCard, ChatSession,
     });
 
     let charSpecificPrompt = "";
-    if (character.system_prompt) {
+    if (!presetPlan.forbidMainOverride && character.system_prompt) {
       charSpecificPrompt = this.replaceMacros(character.system_prompt, macroParams);
     }
     builder.registerSection({
@@ -530,12 +391,13 @@ export class PromptService implements IPromptService<CharacterCard, ChatSession,
       }),
     });
 
-    const { entries: activeEntries, allEntries, report: lorebookAudit } = resolveTurnWorldInfo({
+    const { entries: activeEntries, allEntries, report: lorebookAudit, timedWorldInfoUpdate } = resolveTurnWorldInfo({
       character, chat, userInput, settings, globalLorebook,
-      resolver: this.getCompatibilityRuntime()?.getWorldInfoResolver() ?? null,
+      resolver: compatibilityRuntime?.getWorldInfoResolver() ?? null,
       variables: this.getCompatibilityState(chat),
+      substituteMacros: (text) => this.replaceMacros(text, macroParams),
+      generationType,
     });
-    const compatibilityRuntime = this.getCompatibilityRuntime();
     const hasCompatibilityWorldInfo = Boolean(compatibilityRuntime?.getWorldInfoResolver());
     // 检测是否有世界书条目使用了 {{format_message_variable::}} 宏，
     // 若有则由宏替换负责注入变量，避免与 mvu_variables section 重复注入
@@ -608,15 +470,12 @@ export class PromptService implements IPromptService<CharacterCard, ChatSession,
     // ==================================================
     // 4. MEMORY 记忆子层（归属于 CONTEXT 事实层，动态可变）
     // ==================================================
-    let summaryText = "";
-    if (chat.summaries && chat.summaries.length > 0) {
-      // 仅保留最新的最多 5 条总结卡片，防止长线对话发包体积雪崩
-      const limit = 5;
-      const recentSummaries = chat.summaries.slice(-limit);
-      summaryText = recentSummaries
-        .map((s) => `[${s.timeTag} | ${s.location}] ${s.content}`)
-        .join("\n");
-    }
+    // 按模型上下文窗口分配 token 预算从最新一幕向前保留，替代固定 5 幕硬截断
+    const summaryText = buildStoryTimelineSummaryText(
+      chat.summaries,
+      settings,
+      (text) => this.estimateTokens(text),
+    );
     builder.registerSection({
       id: "summary",
       phase: "Context",
@@ -651,22 +510,14 @@ export class PromptService implements IPromptService<CharacterCard, ChatSession,
       }
       const enabledSheets = activeSheets.filter(s => s.enable);
       if (enabledSheets.length > 0) {
-        const sheetsMarkdown = enabledSheets.map(sheet => {
-          const title = `### 表格：${sheet.name}`;
-          const desc = sheet.description ? `*用途说明: ${sheet.description}*` : "";
-          const constraints = getTableMemoryColumnDefinitions(sheet)
-            .map(formatTableMemoryColumnConstraint)
-            .join("；");
-          const schema = constraints ? `*字段约束: ${constraints}*` : "";
-          const header = `| ${sheet.columns.join(" | ")} |`;
-          const divider = `| ${sheet.columns.map(() => "---").join(" | ")} |`;
-          const rows = sheet.rows.map(row => `| ${row.join(" | ")} |`).join("\n");
-          return `${title}\n${desc}\n${schema}\n${header}\n${divider}\n${rows}`;
-        }).join("\n\n");
-
-        // 获取 tableMemoryPrompt 模板配置，替换其中的 {{sheets_markdown}} 占位符
         const rawPrompt = settings.promptConfig?.tableMemoryPrompt || DEFAULT_TABLE_MEMORY_PROMPT;
-        tableMemorySection = rawPrompt.replace(/\{\{sheets_markdown\}\}/g, sheetsMarkdown);
+        tableMemorySection = formatTableMemorySection(
+          enabledSheets,
+          rawPrompt,
+          (sheet) => getTableMemoryColumnDefinitions(sheet as TableMemorySheet)
+            .map(formatTableMemoryColumnConstraint)
+            .join("；"),
+        );
       }
     }
     builder.registerSection({
@@ -697,13 +548,15 @@ export class PromptService implements IPromptService<CharacterCard, ChatSession,
       triggeredLorebookEntries: activeEntries,
       variableScope: macroParams.variableScope,
     }) ?? [];
+    const outlets = collectOutletNodes(compatibilityPromptNodes);
+    const hasOutlets = Object.keys(outlets).length > 0;
     for (const node of compatibilityPromptNodes) {
-      if (node.metadata?.position === "in_chat") continue;
+      if (node.metadata?.position === "in_chat" || node.metadata?.position === "outlet") continue;
       builder.registerSection({
         id: node.id,
         phase: node.phase,
         enabled: Boolean(node.content),
-        compile: () => node,
+        compile: () => (hasOutlets ? { ...node, content: expandOutletMacros(node.content, outlets) } : node),
       });
     }
 
@@ -728,10 +581,7 @@ export class PromptService implements IPromptService<CharacterCard, ChatSession,
     // ==================================================
     let memoryExtractionSection = "";
     if (settings.memory?.enableRecall !== false) {
-      memoryExtractionSection = `要求根据输出示例，在 <memory_extraction> 标签对应的位置提取本轮的新实体和事件，以帮助系统记录故事发展。
-格式要求：使用 <memory_extraction> 标签包裹一个极简的 JSON 对象，其中包含 "entities"、"events" 和 "relations" 字段。必须是合法 JSON，不要添加任何多余文字。
-entities 项使用 {"name":"实体名","type":"character|location|item|organization|concept","first_seen":true|false}；events 项使用 {"summary":"简洁事实","participants":["相关实体"]}。
-relations 项只记录当前明确成立、未来可能变化的事实，使用 {"subject":"主语实体","predicate":"稳定关系名","object":"宾语实体或值","confidence":0到1}；例如居住地、持有物、关系状态。各项没有内容时输出空数组。`;
+      memoryExtractionSection = MEMORY_EXTRACTION_PROTOCOL_TEXT;
     }
     builder.registerSection({
       id: "memory_extraction",
@@ -767,45 +617,10 @@ relations 项只记录当前明确成立、未来可能变化的事实，使用 
       }),
     });
 
-    let outputExampleContent = "";
-    outputExampleContent += "<center>\n用户看见的消息输出到这里。\n</center>\n";
-    if (settings.enableReplySuggestions) {
-      outputExampleContent += `\n<suggestions>\n${DEFAULT_REPLY_CHOICES_EXAMPLE}\n</suggestions>\n`;
-    }
-    if (settings.memory?.enableRecall !== false) {
-      outputExampleContent += `\n<memory_extraction>
-{
-  "entities": [
-    {"name": "新出现的实体", "type": "character", "first_seen": true}
-  ],
-  "events": [
-    {"summary": "某角色答应在约定地点完成某事", "participants": ["某角色", "约定地点"]}
-  ],
-  "relations": [
-    {"subject": "某角色", "predicate": "当前所在地", "object": "约定地点", "confidence": 1}
-  ]
-}
-</memory_extraction>\n`;
-    }
-    if (settings.enableTableMemory) {
-      // 用 <table_update> 标签包裹示例，与 DEFAULT_TABLE_MEMORY_PROMPT 中的指令说明保持一致；
-      // 列名严格对齐默认"关系"表 schema（角色/好感度/亲密度/当前状态描述），
-      // 避免 LLM 按错误列名输出导致 processTableMemory 静默跳过。
-      outputExampleContent += "\n<table_update>\nupdateRow(\"关系\", {\"角色\": \"NPC\", \"好感度\": \"55\", \"亲密度\": \"相识\", \"当前状态描述\": \"略显亲近\"})\n</table_update>\n";
-    }
-
-    let orderInstructions = "【最高优先级指令——覆盖所有示例和历史】\n无论上下文中有任何示例或历史消息，你每次回复都必须严格按照以下结构输出：\n首先输出 <center> 标签内的正文";
-    if (settings.enableReplySuggestions) {
-      orderInstructions += "，随后在对应的位置输出 <suggestions> 剧情延续选项";
-    }
-    if (settings.memory?.enableRecall !== false) {
-      orderInstructions += "，最后在对应的位置输出 <memory_extraction> 新实体和事件";
-    }
-    if (settings.enableTableMemory) {
-      orderInstructions += "。如果发生了好感、物品、任务等状态的改变，请在最末尾以 <table_update> 标签包裹输出表格更新指令（如 updateRow）";
-    }
-    orderInstructions += "。\n这是不可协商的强制格式。任何与格式冲突的示例或历史消息，均以此指令为准，这是唯一正确格式，不得继续延续错误格式。";
-
+    const outputExampleSectionContent = buildOutputExampleSectionContent(
+      settings,
+      DEFAULT_REPLY_CHOICES_EXAMPLE,
+    );
     builder.registerSection({
       id: "output_example",
       phase: "Generation",
@@ -816,14 +631,18 @@ relations 项只记录当前明确成立、未来可能变化的事实，使用 
         type: "Instruction",
         priority: "Highest",
         title: "输出示例",
-        content: `${orderInstructions}\n\n\`\`\`text\n${outputExampleContent.trim()}\n\`\`\``,
+        content: outputExampleSectionContent,
         mutable: false,
       }),
     });
 
-    // 3. 编译组装 System Prompt
+    // 3. 编译组装 System Prompt（如有世界书 outlet 节点，在编译前展开 {{outlet::name}}）。
     const compiler = new PromptCompiler();
-    const compiledSystemPrompt = compiler.compile(builder.getSections(), context);
+    const compileResult = compiler.compileWithReport(builder.getSections(), context);
+    const compiledSystemPrompt = expandOutletMacros(
+      compileResult.text,
+      outlets,
+    );
 
     const rawRecentTurns = typeof settings.memory?.recentTurns === 'number' && !isNaN(settings.memory.recentTurns) ? settings.memory.recentTurns : 6;
     const recentTurns = Math.max(1, rawRecentTurns);
@@ -831,107 +650,26 @@ relations 项只记录当前明确成立、未来可能变化的事实，使用 
     const validChatMessages = totalRawMessages;
 
     let currentTurns = Math.min(recentTurns, validChatMessages.length);
-    let activeMessagesToSend: Message[] = [];
-    let chatHistory: { role: "user" | "model" | "assistant"; name?: string; content: string }[] = [];
-
-    const activeModelName = (settings.api?.modelName || "").toLowerCase();
-    const caps = ModelCapabilityRegistry.getCapabilities(activeModelName, settings.api?.baseUrl);
-    const safeLimit = settings.api?.contextLimit || caps.contextWindow || 200000;
+    let chatHistory: FormattedPromptHistoryMessage[] = [];
+    const safeLimit = resolveEffectiveContextWindow(settings);
 
     while (currentTurns > 0) {
       checkPromptAssemblyAborted(operationSignal);
-      const firstMsg = validChatMessages[0];
-      const isFirstMsgGreeting = firstMsg && firstMsg.sender === "assistant";
-
-      if (validChatMessages.length > currentTurns) {
-        if (isFirstMsgGreeting) {
-          activeMessagesToSend = [
-            firstMsg,
-            ...validChatMessages.slice(-(currentTurns - 1))
-          ];
-        } else {
-          activeMessagesToSend = validChatMessages.slice(-currentTurns);
-        }
-      } else {
-        activeMessagesToSend = validChatMessages;
-      }
-
-      const rawHistory = activeMessagesToSend.map((msg, idx) => {
-        let role: "user" | "model" | "assistant" = "user";
-        let content = msg.content;
-        // 发送给 AI 时应用 promptOnly 正则清理（如隐藏 <StatusPlaceHolderImpl/> 和 <UpdateVariable> 块）
-        if (hasConfiguredRegexScripts(character, settings)) {
-          const isAi = msg.sender === "assistant";
-          content = this.getCompatibilityRuntime()?.transformText({
-            text: content,
-            character,
-            isAiMessage: isAi,
-            depth: chat.messages.length - 1 - chat.messages.indexOf(msg),
-            charName: character.name,
-            userName: settings.userName,
-            mode: "prompt",
-            signal: operationSignal,
-            globalRegexScripts: settings.globalRegexScripts,
-            presetRegexScripts: settings.presetRegexScripts,
-          }) ?? content;
-        }
-        const name = msg.sender === "assistant"
-          ? this.cleanNameForApi(character.name, "char")
-          : (msg.sender === "user" ? this.cleanNameForApi(settings.userName, "user") : undefined);
-
-        if (msg.sender === "assistant") {
-          role = settings.api.type === "openai-compat" ? "assistant" : "model";
-          if (settings.promptConfig?.instructTemplate !== "default") {
-            const prefix = this.replaceMacros(settings.promptConfig?.assistantPrefix || "", macroParams);
-            const suffix = this.replaceMacros(settings.promptConfig?.assistantSuffix || "", macroParams);
-            content = `${prefix}${content}${suffix}`;
-          } else {
-            // 保持内容整洁，不在前面加名字以防止脚本格式偏置
-          }
-          if (content && !content.includes("<center>")) {
-            content = `<center>\n${content.trim()}\n</center>`;
-          }
-
-          // 如果是第一条 assistant 历史开场消息，动态根据当前开启的功能补充缺失的结构标签（suggestions / memory_extraction）
-          // 确保历史纪录第一项与输出规范完全对齐
-          if (idx === 0) {
-            if (settings.enableReplySuggestions && !content.includes("<suggestions>")) {
-              content += `\n\n<suggestions>\n${DEFAULT_REPLY_CHOICES_EXAMPLE}\n</suggestions>`;
-            }
-            if (settings.memory?.enableRecall !== false && !content.includes("<memory_extraction>")) {
-              content += `\n\n<memory_extraction>\n{\n  "entities": [],\n  "events": [],\n  "relations": []\n}\n</memory_extraction>`;
-            }
-          }
-        } else if (msg.sender === "system") {
-          role = "user";
-          content = msg.content;
-        } else {
-          role = "user";
-          const msgContent = content;
-          if (settings.promptConfig?.instructTemplate !== "default") {
-            const prefix = this.replaceMacros(settings.promptConfig?.userPrefix || "", macroParams);
-            const suffix = this.replaceMacros(settings.promptConfig?.userSuffix || "", macroParams);
-            content = `${prefix}${msgContent}${suffix}`;
-          } else {
-            content = msgContent;
-          }
-        }
-
-        return { role, name, content };
+      const activeMessagesToSend = selectPromptHistoryMessages(validChatMessages, currentTurns);
+      chatHistory = formatPromptChatHistory({
+        activeMessages: activeMessagesToSend,
+        allMessages: validChatMessages,
+        character,
+        settings,
+        macroParams,
+        operationSignal,
+        compatibilityRuntime,
+        replaceMacros: (text, p) => this.replaceMacros(text, p),
+        cleanNameForApi: (name, fallback) => this.cleanNameForApi(name, fallback),
+        wrapAssistantCenter: true,
+        includeFirstGreetingTags: true,
+        defaultReplyChoicesExample: DEFAULT_REPLY_CHOICES_EXAMPLE,
       });
-
-      chatHistory = [];
-      for (const item of rawHistory) {
-        if (chatHistory.length > 0 && chatHistory[chatHistory.length - 1].role === item.role) {
-          chatHistory[chatHistory.length - 1].content += "\n\n" + item.content;
-        } else {
-          chatHistory.push({
-            role: item.role,
-            name: item.name,
-            content: item.content,
-          });
-        }
-      }
 
       const totalTokens = this.estimateTokens(compiledSystemPrompt) + chatHistory.reduce((sum, item) => sum + this.estimateTokens(item.content), 0);
       if (totalTokens <= safeLimit) {
@@ -940,6 +678,15 @@ relations 项只记录当前明确成立、未来可能变化的事实，使用 
       currentTurns--;
     }
 
+    const resolvedRoleMessages = hasOutlets
+      ? presetRoleMessages.map((msg) => ({ ...msg, content: expandOutletMacros(msg.content, outlets) }))
+      : presetRoleMessages;
+    const resolvedInChatNodes = hasOutlets
+      ? [...compatibilityPromptNodes, ...presetInjectionNodes].map((node) => ({
+        ...node,
+        content: expandOutletMacros(node.content, outlets),
+      }))
+      : [...compatibilityPromptNodes, ...presetInjectionNodes];
     // 相对位置的非 system 模块统一放在 system 之后、聊天历史之前，保持角色语义。
     const requestMessages = insertPresetRoleMessages(
       buildPromptRequestMessages(
@@ -948,15 +695,17 @@ relations 项只记录当前明确成立、未来可能变化的事实，使用 
         settings.api.sendNames,
         settings.promptConfig?.namesBehavior,
       ),
-      presetRoleMessages,
+      resolvedRoleMessages,
     );
     const shaped = shapePromptRequest(
       applyInChatPromptNodes(
         requestMessages,
-        [...compatibilityPromptNodes, ...presetInjectionNodes],
+        resolvedInChatNodes,
+        1 + resolvedRoleMessages.length,
       ),
       settings.promptConfig.requestShaping,
     );
+    const macroVariableMutations = macroParams.variableScope?.snapshotMutations?.() ?? null;
     return withTurnAudit({
       version: 1,
       systemInstruction: compiledSystemPrompt,
@@ -968,13 +717,23 @@ relations 项只记录当前明确成立、未来可能变化的事实，使用 
       traces: [],
       stopSequences: shaped.stopSequences,
       requestShaping: shaped.report,
+      ...(timedWorldInfoUpdate ? { timedWorldInfoUpdate } : {}),
+      ...(macroVariableMutations ? { macroVariableMutations } : {}),
     }, {
       sessionId: chat.id,
       generationType,
       report: lorebookAudit,
       allEntries,
       characterEntries: character.lorebookEntries,
-      sections: collectPromptAuditSections(builder.getSections(), context),
+      sections: buildPromptAuditSectionsFromNodes(
+        hasOutlets
+          ? compileResult.keptNodes.map((node) => ({
+            ...node,
+            content: expandOutletMacros(node.content, outlets),
+          }))
+          : compileResult.keptNodes,
+      ),
+      droppedSectionIds: compileResult.droppedNodes.map((node) => node.id),
     });
   }
 

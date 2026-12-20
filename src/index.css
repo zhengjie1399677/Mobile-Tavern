@@ -198,6 +198,109 @@
   border: 1px solid color-mix(in oklch, var(--border) 62%, transparent);
 }
 
+/* ==========================================
+   Semantic UI Tokens & Shared Control Primitives
+   ========================================== */
+:root {
+  --ui-text-caption: 0.625rem; /* 10px 紧凑模式互动文字下限 */
+  --ui-text-meta: 0.6875rem;   /* 11px 辅助说明 */
+  --ui-text-body: 0.75rem;     /* 12px 常规正文 */
+  --ui-text-title: 0.875rem;   /* 14px 面板标题 */
+  --ui-radius-track: 0.75rem;
+  --ui-radius-pill: 0.55rem;
+}
+
+.ui-segmented-bar {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  padding: 0.25rem;
+  border-radius: var(--ui-radius-track);
+  border: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  background: color-mix(in oklch, var(--muted) 62%, transparent);
+}
+
+.ui-segmented-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  flex: 1 0 auto;
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--ui-radius-pill);
+  border: 1px solid transparent;
+  color: var(--muted-foreground);
+  font-size: var(--ui-text-body);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.ui-segmented-tab:hover {
+  color: var(--foreground);
+}
+
+.ui-segmented-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring) 45%, transparent);
+}
+
+.ui-segmented-tab[data-active="true"] {
+  background: var(--background);
+  color: var(--foreground);
+  border-color: color-mix(in oklch, var(--border) 60%, transparent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.ui-section-eyebrow {
+  padding: 0 0.5rem;
+  color: var(--muted-foreground);
+  font-size: var(--ui-text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.ui-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklch, var(--border) 50%, transparent);
+  background: color-mix(in oklch, var(--muted) 45%, transparent);
+  color: var(--muted-foreground);
+  font-size: var(--ui-text-caption);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.ui-status-chip-ok {
+  border-color: color-mix(in oklch, #10b981 30%, transparent);
+  background: color-mix(in oklch, #10b981 12%, transparent);
+  color: color-mix(in oklch, #059669 82%, var(--foreground));
+}
+
+.ui-status-chip-warn {
+  border-color: color-mix(in oklch, #f59e0b 32%, transparent);
+  background: color-mix(in oklch, #f59e0b 14%, transparent);
+  color: color-mix(in oklch, #d97706 84%, var(--foreground));
+}
+
+.ui-status-chip-danger {
+  border-color: color-mix(in oklch, var(--destructive) 32%, transparent);
+  background: color-mix(in oklch, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+}
+
+.ui-status-chip-info {
+  border-color: color-mix(in oklch, var(--primary) 30%, transparent);
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+
 /* 设置页：不额外铺不透明底色，让应用根背景/环境光晕像其他页签一样透出。 */
 .settings-shell {
   background: transparent;

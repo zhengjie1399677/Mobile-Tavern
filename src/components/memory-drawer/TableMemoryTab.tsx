@@ -30,6 +30,8 @@ import {
   Download,
   Upload,
 } from "lucide-react";
+import { Button } from "../ui/button";
+import { SegmentedTabs } from "../ui/segmented-tabs";
 import { MemoryDrawerInput, MemoryDrawerSelect } from "./MemoryDrawerControls";
 
 export interface TableMemoryTabProps {
@@ -474,33 +476,29 @@ function TableMemoryTab({
       {/* 状态表切换与管理共用同一行，避免重复占用纵向空间 */}
       <div className="flex items-center gap-2">
         {sheets.length > 0 && !showConfig && (
-          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scrollbar-none">
-            {sheets.map(s => (
-              <button
-                key={s.id}
-                onClick={() => {
-                  setActiveTableTabId(s.id);
-                  setEditingCell(null);
-                }}
-                className={`min-h-8 shrink-0 rounded-lg border px-2.5 text-[11px] font-bold transition-all ${activeTableTabId === s.id
-                  ? "bg-primary/10 border-primary/25 text-primary"
-                  : "bg-card border-border/75 text-muted-foreground hover:bg-muted/50"
-                  }`}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs
+            ariaLabel="状态表"
+            value={activeTableTabId || sheets[0].id}
+            onChange={(next) => {
+              setActiveTableTabId(next);
+              setEditingCell(null);
+            }}
+            items={sheets.map((s) => ({ id: s.id, label: s.name }))}
+            className="min-w-0 flex-1 overflow-x-auto scrollbar-none"
+          />
         )}
-        <button
+        <Button
+          type="button"
+          variant={showConfig ? "secondary" : "outline"}
+          size="sm"
           onClick={() => {
             setShowConfig(!showConfig);
             setSheetDraft(null);
           }}
-          className={`flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition ${showConfig ? 'bg-primary/10 border-primary/20 text-primary' : 'bg-muted border-border hover:bg-muted/80 text-muted-foreground'}`}
+          className={showConfig ? "shrink-0 border-primary/25 bg-primary/10 text-primary" : "shrink-0"}
         >
           {t("table_memory.manage")}
-        </button>
+        </Button>
       </div>
 
       {showConfig ? (
@@ -509,16 +507,18 @@ function TableMemoryTab({
           /* ─── 表结构编辑面板（新建/编辑共用） ─── */
           <div className="space-y-3">
             <div className="flex justify-between items-center">
-              <span className="text-xs font-bold font-mono text-muted-foreground">
+              <span className="ui-section-eyebrow">
                 {sheetDraft.id === "new" ? t("table_memory.new_table") : t("table_memory.edit_table")}
               </span>
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={cancelDraft}
-                className="p-1 rounded text-muted-foreground hover:bg-muted"
                 title={t("table_memory.cancel")}
               >
                 <X className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             </div>
 
             {/* 表名 */}
@@ -571,13 +571,15 @@ function TableMemoryTab({
                         { value: "enum", label: t("table_memory.type_enum") },
                       ]}
                     />
-                    <button
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon-sm"
                       onClick={() => removeDraftColumn(idx)}
-                      className="p-2 rounded-lg text-destructive hover:bg-destructive/10 border border-destructive/20 transition"
                       title={t("table_memory.delete_column")}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </Button>
                   </div>
                   {col.type === "enum" && (
                     <MemoryDrawerInput
@@ -600,72 +602,89 @@ function TableMemoryTab({
                   />
                 </div>
               ))}
-              <button
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 onClick={addDraftColumn}
-                className="text-xs font-bold text-primary bg-primary/10 border border-primary/25 hover:bg-primary/20 px-3 py-2 rounded-lg flex items-center gap-1.5 transition w-full justify-center"
+                className="w-full border-primary/25 bg-primary/10 text-primary hover:bg-primary/15"
               >
                 <Plus className="w-4 h-4" /> {t("table_memory.add_column")}
-              </button>
+              </Button>
             </div>
 
             {/* 编辑现有表时的数据对齐提示 */}
             {sheetDraft.id !== "new" && (
-              <div className="text-[10px] text-muted-foreground bg-muted/30 border border-border/40 rounded-lg p-2 leading-relaxed">
+              <div className="rounded-lg border border-border/40 bg-muted/30 p-2 text-[11px] leading-relaxed text-muted-foreground">
                 💡 {t("table_memory.column_edit_tip")}
               </div>
             )}
 
             {/* 保存 / 取消 */}
             <div className="flex gap-2 pt-1">
-              <button
+              <Button
+                type="button"
+                size="lg"
                 onClick={saveDraft}
-                className="flex-1 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/95 px-3 py-2.5 rounded-lg flex items-center justify-center gap-1.5 transition"
+                className="flex-1"
               >
                 <Check className="w-4 h-4" /> {t("table_memory.save")}
-              </button>
-              <button
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
                 onClick={cancelDraft}
-                className="flex-1 text-xs font-bold bg-muted hover:bg-muted/80 text-muted-foreground border border-border px-3 py-2.5 rounded-lg transition"
+                className="flex-1"
               >
                 {t("table_memory.cancel")}
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
           /* ─── 默认管理视图 ─── */
           <div className="space-y-4">
             <div className="flex justify-between items-center">
-              <span className="text-xs font-bold font-mono text-muted-foreground">状态表格管理面板</span>
-              <button
+              <span className="ui-section-eyebrow">状态表格管理面板</span>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
                 onClick={handleResetToDefault}
-                className="text-xs font-bold text-destructive bg-destructive/10 border border-destructive/20 hover:bg-destructive/20 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition"
               >
                 <RefreshCw className="w-3 h-3" /> {t("table_memory.reset_default")}
-              </button>
+              </Button>
             </div>
 
             {/* 新建自定义表按钮 */}
-            <button
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
               onClick={startCreateSheet}
-              className="w-full text-xs font-bold text-primary bg-primary/10 border border-primary/25 border-dashed hover:bg-primary/20 px-3 py-2.5 rounded-lg flex items-center justify-center gap-1.5 transition"
+              className="w-full border-dashed border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
             >
               <Plus className="w-4 h-4" /> {t("table_memory.new_custom")}
-            </button>
+            </Button>
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
                 onClick={() => schemaFileInputRef.current?.click()}
-                className="text-xs font-bold text-muted-foreground bg-muted border border-border hover:bg-muted/80 px-3 py-2.5 rounded-lg flex items-center justify-center gap-1.5 transition"
               >
                 <Upload className="w-3.5 h-3.5" /> {t("table_memory.import_schema")}
-              </button>
-              <button
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
                 onClick={exportSchema}
                 disabled={sheets.length === 0}
-                className="text-xs font-bold text-muted-foreground bg-muted border border-border hover:bg-muted/80 disabled:opacity-40 px-3 py-2.5 rounded-lg flex items-center justify-center gap-1.5 transition"
               >
                 <Download className="w-3.5 h-3.5" /> {t("table_memory.export_schema")}
-              </button>
+              </Button>
               <input
                 ref={schemaFileInputRef}
                 type="file"
@@ -679,12 +698,14 @@ function TableMemoryTab({
               <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 px-5 py-6 text-center text-muted-foreground">
                 <HelpCircle className="size-7 opacity-40" />
                 <span className="text-xs font-bold">{t("table_memory.empty")}</span>
-                <button
+                <Button
+                  type="button"
+                  size="sm"
                   onClick={handleResetToDefault}
-                  className="mt-2 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/95 px-3 py-1.5 rounded-lg transition"
+                  className="mt-2"
                 >
                   {t("table_memory.init_defaults")}
-                </button>
+                </Button>
               </div>
             ) : (
               <div className="space-y-2">
@@ -693,50 +714,57 @@ function TableMemoryTab({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-foreground truncate">{s.name}</span>
-                        <span className="text-[9px] font-mono px-1 py-0.5 border border-border/50 rounded bg-muted text-muted-foreground">
+                        <span className="ui-status-chip">
                           {s.columns.length}列 · {s.rows.length}行
                         </span>
                       </div>
                       {s.description && (
-                        <p className="text-[10px] text-muted-foreground truncate mt-1">{s.description}</p>
+                        <p className="mt-1 truncate text-[11px] text-muted-foreground">{s.description}</p>
                       )}
                       {/* 列名预览（最多 5 列） */}
                       <div className="flex flex-wrap gap-1 mt-1.5">
                         {getTableMemoryColumnDefinitions(s).slice(0, 5).map((col) => (
-                          <span key={col.id} className="text-[9px] px-1.5 py-0.5 bg-muted/40 border border-border/40 rounded text-muted-foreground">
+                          <span key={col.id} className="rounded border border-border/40 bg-muted/40 px-1.5 py-0.5 text-[11px] text-muted-foreground">
                             {col.name} · {t(`table_memory.type_${col.type}`)}
                           </span>
                         ))}
                         {s.columns.length > 5 && (
-                          <span className="text-[9px] px-1.5 py-0.5 text-muted-foreground">+{s.columns.length - 5}</span>
+                          <span className="px-1.5 py-0.5 text-[11px] text-muted-foreground">+{s.columns.length - 5}</span>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <button
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
                         onClick={() => startEditSheet(s)}
-                        className="p-1.5 rounded-lg border border-border bg-muted hover:bg-primary/10 hover:text-primary hover:border-primary/20 text-muted-foreground transition"
                         title="编辑表结构"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
                         onClick={() => toggleSheetEnabled(s.id)}
-                        className={`p-1.5 rounded-lg border transition ${s.enable
-                          ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-500"
-                          : "bg-muted border-border text-muted-foreground opacity-60"
-                          }`}
+                        className={s.enable
+                          ? "ui-status-chip-ok h-7 w-7 p-0"
+                          : "text-muted-foreground opacity-70"
+                        }
                         title={s.enable ? t("table_memory.enabled") : t("table_memory.disabled")}
                       >
                         {s.enable ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="icon-sm"
                         onClick={() => handleDeleteSheet(s.id, s.name)}
-                        className="p-1.5 rounded-lg border border-destructive/20 bg-destructive/10 hover:bg-destructive/20 text-destructive transition"
                         title={t("table_memory.delete_table")}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ))}
@@ -751,17 +779,19 @@ function TableMemoryTab({
             <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 px-5 py-6 text-center text-muted-foreground">
               <HelpCircle className="size-7 opacity-40" />
               <span className="text-xs font-bold">{t("table_memory.init_required")}</span>
-              <button
+              <Button
+                type="button"
+                size="sm"
                 onClick={handleResetToDefault}
-                className="mt-2 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/95 px-3 py-1.5 rounded-lg transition"
+                className="mt-2"
               >
                 {t("table_memory.one_click_init")}
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="space-y-3">
               {activeSheet.description && (
-                <div className="rounded-lg border border-border/30 bg-muted/30 px-2.5 py-2 text-[10px] font-medium leading-4 text-muted-foreground">
+                <div className="rounded-lg border border-border/30 bg-muted/30 px-2.5 py-2 text-[11px] font-medium leading-4 text-muted-foreground">
                   💡 {activeSheet.description.replace("{{user}}", "你")}
                 </div>
               )}
@@ -780,7 +810,7 @@ function TableMemoryTab({
                             <span className="block truncate max-w-[140px]" title={col}>
                               {col}
                             </span>
-                            <span className="block text-[9px] font-normal opacity-60">
+                            <span className="block text-[11px] font-normal opacity-65">
                               {t(`table_memory.type_${activeColumnDefinitions[idx]?.type ?? "text"}`)}
                             </span>
                           </th>
@@ -836,15 +866,17 @@ function TableMemoryTab({
                                           className="w-full text-xs bg-background border border-primary px-1.5 py-0.5 rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-primary/20"
                                         />
                                       )}
-                                      <button
+                                      <Button
+                                        type="button"
+                                        size="icon-xs"
                                         onMouseDown={(e) => {
                                           e.preventDefault();
                                           saveEditing();
                                         }}
-                                        className="p-0.5 bg-primary text-primary-foreground rounded hover:bg-primary/95 shrink-0"
+                                        className="shrink-0"
                                       >
                                         <Check className="w-3 h-3" />
-                                      </button>
+                                      </Button>
                                     </div>
                                   ) : (
                                     <div
@@ -859,13 +891,16 @@ function TableMemoryTab({
                               );
                             })}
                             <td className="px-3 py-2 text-center align-middle">
-                              <button
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
                                 onClick={() => handleDeleteRow(activeSheet.id, rIdx)}
-                                className="p-1 rounded text-destructive hover:bg-destructive/10 transition shrink-0 inline-flex items-center justify-center"
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                 title={t("table_memory.delete_row")}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              </Button>
                             </td>
                           </tr>
                         ))
@@ -877,12 +912,15 @@ function TableMemoryTab({
 
               {/* Actions */}
               <div className="flex justify-end pt-1">
-                <button
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleAddRow(activeSheet.id)}
-                  className="text-xs font-bold text-primary bg-primary/10 border border-primary/25 hover:bg-primary/20 px-3 py-2 rounded-xl flex items-center gap-1.5 transition shadow-sm"
+                  className="border-primary/25 bg-primary/10 text-primary hover:bg-primary/15"
                 >
                   <Plus className="w-4 h-4" /> {t("table_memory.add_row")}
-                </button>
+                </Button>
               </div>
             </div>
           )}

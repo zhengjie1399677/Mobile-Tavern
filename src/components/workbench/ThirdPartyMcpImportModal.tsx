@@ -76,18 +76,18 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
         <div className="flex items-center gap-1.5">
           <span className="text-xs font-bold text-foreground">{preset.name}</span>
           {preset.tags.map((tag) => (
-            <span key={tag} className="rounded bg-white/10 px-1 py-0.2 text-[8px] text-muted-foreground">
+            <span key={tag} className="ui-status-chip">
               {tag}
             </span>
           ))}
         </div>
-        <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{preset.description}</p>
+        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{preset.description}</p>
       </div>
       <button
         type="button"
         onClick={() => handleApplyPreset(preset)}
         aria-label={`选用预置 ${preset.name}`}
-        className="shrink-0 rounded-md border border-cyan-500/30 bg-cyan-500/15 px-2.5 py-1 text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/25 active:scale-95"
+        className="shrink-0 rounded-md border border-primary/30 bg-primary/12 px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-primary/20 active:scale-95"
       >
         选用
       </button>
@@ -95,31 +95,31 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="relative flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl border border-white/10 bg-card p-4 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 animate-in fade-in duration-150">
+      <div className="relative flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl border border-border bg-card p-4 shadow-2xl overflow-hidden">
         {/* 弹窗头部 */}
-        <div className="flex items-center justify-between pb-2 border-b border-white/10">
+        <div className="flex items-center justify-between pb-2 border-b border-border/60">
           <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-cyan-400" />
+            <Globe className="h-4 w-4 text-primary" />
             <h4 className="text-sm font-bold text-foreground">接入第三方 MCP</h4>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* 子选项卡 */}
-        <div className="my-2.5 flex rounded-lg border border-white/10 bg-black/30 p-1 text-xs">
+        <div className="my-2.5 flex rounded-lg border border-border/60 bg-muted/40 p-1 text-xs">
           <button
             type="button"
             onClick={() => setModalTab("json")}
             className={`flex-1 rounded-md py-1 font-medium transition-all ${
               modalTab === "json"
-                ? "bg-cyan-500/20 text-cyan-300"
+                ? "bg-primary/15 text-primary"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -130,7 +130,7 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
             onClick={() => setModalTab("presets")}
             className={`flex-1 rounded-md py-1 font-medium transition-all ${
               modalTab === "presets"
-                ? "bg-cyan-500/20 text-cyan-300"
+                ? "bg-primary/15 text-primary"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -141,7 +141,7 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
             onClick={() => setModalTab("manual")}
             className={`flex-1 rounded-md py-1 font-medium transition-all ${
               modalTab === "manual"
-                ? "bg-cyan-500/20 text-cyan-300"
+                ? "bg-primary/15 text-primary"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -163,14 +163,14 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
                 value={importJsonText}
                 onChange={(e) => setImportJsonText(e.target.value)}
                 placeholder='粘贴示例：&#10;{&#10;  "mcpServers": {&#10;    "deepwiki": {&#10;      "url": "https://mcp.deepwiki.com/mcp"&#10;    }&#10;  }&#10;}'
-                className="w-full rounded-xl border border-white/10 bg-black/40 p-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground/40 focus:border-cyan-500/50 focus:outline-none"
+                className="w-full rounded-xl border border-border bg-input/60 p-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
               />
 
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={handleParseJson}
-                  className="rounded-lg border border-cyan-500/30 bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-300 hover:bg-cyan-500/25 active:scale-95"
+                  className="rounded-lg border border-primary/30 bg-primary/12 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/20 active:scale-95"
                 >
                   识别配置
                 </button>
@@ -178,20 +178,20 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
 
               {/* 解析结果预览 */}
               {parseResult && (
-                <div className="rounded-xl border border-white/10 bg-white/5 p-2.5 space-y-2 text-xs">
+                <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-2 text-xs">
                   {parseResult.error && (
-                    <p className="text-rose-300">{parseResult.error}</p>
+                    <p className="text-destructive">{parseResult.error}</p>
                   )}
                   {parseResult.candidates.length > 0 && (
                     <div>
-                      <p className="font-semibold text-emerald-400 mb-1">
+                      <p className="font-semibold text-primary mb-1">
                         识别到 {parseResult.candidates.length} 个可用远程服务：
                       </p>
                       <div className="space-y-1">
                         {parseResult.candidates.map((c) => (
                           <div
                             key={c.id}
-                            className="flex items-center justify-between rounded bg-black/30 px-2 py-1 text-[11px]"
+                            className="flex items-center justify-between rounded bg-background/70 px-2 py-1 text-[11px]"
                           >
                             <span className="font-semibold text-foreground">
                               {c.displayName}
@@ -205,15 +205,15 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
                       <button
                         type="button"
                         onClick={() => void onSaveCandidates(parseResult.candidates)}
-                        className="mt-2.5 w-full rounded-lg bg-emerald-500/20 border border-emerald-500/30 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30 active:scale-95"
+                        className="mt-2.5 w-full rounded-lg bg-primary py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 active:scale-95"
                       >
                         全部保存并启用
                       </button>
                     </div>
                   )}
                   {parseResult.skipped.length > 0 && (
-                    <div className="pt-1 text-[10px] text-muted-foreground">
-                      <p className="font-medium text-amber-300/80 mb-0.5">跳过的项：</p>
+                    <div className="pt-1 text-[11px] text-muted-foreground">
+                      <p className="font-medium text-foreground mb-0.5">跳过的项：</p>
                       {parseResult.skipped.map((s) => (
                         <p key={s.key}>
                           · {s.key}: {s.reason}
@@ -238,11 +238,11 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
                 if (presets.length === 0) return null;
                 return (
                   <div key={category} className="space-y-1.5">
-                    <p className="pt-1 text-[10px] font-bold uppercase tracking-wider text-cyan-300/90">
+                    <p className="ui-section-eyebrow pt-1 text-primary">
                       {THIRD_PARTY_MCP_PRESET_CATEGORY_LABEL[category]}
                     </p>
                     {category === "roleplay" && (
-                      <p className="rounded-lg border border-white/8 bg-black/25 px-2.5 py-2 text-[10px] leading-relaxed text-muted-foreground">
+                      <p className="rounded-lg border border-border/60 bg-muted/30 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
                         角色扮演侧的多数需求已内置，不必依赖 MCP：骰子 / 随机 / 抽选 / 字数（`/dice` 等命令）、
                         记忆写入、联网搜索（需 Key）。MCP 生态目前仍以开发向服务为主，这里只收录实测可用的。
                       </p>
@@ -259,17 +259,17 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
           {modalTab === "manual" && (
             <div className="space-y-2 text-xs">
               <div>
-                <label className="text-[10px] text-muted-foreground">服务标识 (ID)</label>
+                <label className="text-[11px] text-muted-foreground">服务标识 (ID)</label>
                 <input
                   type="text"
                   value={manualForm.id}
                   onChange={(e) => setManualForm({ ...manualForm, id: e.target.value })}
                   placeholder="如 deepwiki"
-                  className="mt-0.5 w-full rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-cyan-500/50"
+                  className="mt-0.5 w-full rounded-lg border border-border bg-input/60 px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
               <div>
-                <label className="text-[10px] text-muted-foreground">显示名称</label>
+                <label className="text-[11px] text-muted-foreground">显示名称</label>
                 <input
                   type="text"
                   value={manualForm.displayName}
@@ -277,11 +277,11 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
                     setManualForm({ ...manualForm, displayName: e.target.value })
                   }
                   placeholder="如 DeepWiki 知识库"
-                  className="mt-0.5 w-full rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-cyan-500/50"
+                  className="mt-0.5 w-full rounded-lg border border-border bg-input/60 px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
               <div>
-                <label className="text-[10px] text-muted-foreground">MCP Endpoint (URL)</label>
+                <label className="text-[11px] text-muted-foreground">MCP Endpoint (URL)</label>
                 <input
                   type="text"
                   value={manualForm.endpoint}
@@ -289,19 +289,19 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
                     setManualForm({ ...manualForm, endpoint: e.target.value })
                   }
                   placeholder="https://example.com/mcp"
-                  className="mt-0.5 w-full rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-cyan-500/50"
+                  className="mt-0.5 w-full rounded-lg border border-border bg-input/60 px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
                 />
               </div>
               <div>
-                <label className="text-[10px] text-muted-foreground">API Token / Key (可选)</label>
+                <label className="text-[11px] text-muted-foreground">API Token / Key (可选)</label>
                 <input
                   type="password"
                   value={manualForm.token}
                   onChange={(e) => setManualForm({ ...manualForm, token: e.target.value })}
                   placeholder={manualForm.authPlaceholder ?? "留空则无鉴权"}
-                  className="mt-0.5 w-full rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-cyan-500/50"
+                  className="mt-0.5 w-full rounded-lg border border-border bg-input/60 px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
                 />
-                <p className="mt-0.5 text-[10px] text-muted-foreground">
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
                   凭据写入请求头：<span className="font-mono">{credentialHint}</span>
                 </p>
               </div>
@@ -309,7 +309,7 @@ export const ThirdPartyMcpImportModal: React.FC<ThirdPartyMcpImportModalProps> =
                 <button
                   type="button"
                   onClick={() => void handleSaveManual()}
-                  className="w-full rounded-lg bg-cyan-500/20 border border-cyan-500/30 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-500/30 active:scale-95"
+                  className="w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 active:scale-95"
                 >
                   保存并连接
                 </button>

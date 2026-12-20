@@ -14,6 +14,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/src/components/ui/dialog";
+import { SegmentedTabs } from "@/src/components/ui/segmented-tabs";
 import { useMobileBackHandler } from "../hooks/useMobileBackHandler";
 import { usePromptAuditSnapshot } from "../hooks/usePromptAuditSnapshot";
 
@@ -41,6 +42,8 @@ interface MemoryTableDrawerProps {
 }
 
 type MemoryDrawerPanel = 'timeline' | 'table' | 'dict' | 'recall' | 'prompt' | 'mvu';
+
+const MEMORY_PANELS: readonly MemoryDrawerPanel[] = ['timeline', 'table', 'dict', 'recall'];
 
 const PANEL_LABEL_KEYS: Record<MemoryDrawerPanel, string> = {
   timeline: "memory_drawer.tab_timeline",
@@ -94,8 +97,14 @@ export const MemoryTableDrawer: React.FC<MemoryTableDrawerProps> = ({
     prompt: true,
     mvu: enableMvuVariables,
   };
-  const activeTab = resolvePanel(initialTab, availability);
+  const [selectedTab, setSelectedTab] = React.useState<MemoryDrawerPanel | undefined>(initialTab);
+  React.useEffect(() => {
+    if (isOpen) setSelectedTab(initialTab);
+  }, [isOpen, initialTab]);
+  const activeTab = resolvePanel(selectedTab, availability);
   const panelTitle = t(PANEL_LABEL_KEYS[activeTab]);
+  const availableMemoryPanels = MEMORY_PANELS.filter((panel) => availability[panel]);
+  const showMemoryTabBar = MEMORY_PANELS.includes(activeTab) && availableMemoryPanels.length > 1;
 
   useMobileBackHandler(isOpen, () => {
     onClose();
@@ -112,13 +121,18 @@ export const MemoryTableDrawer: React.FC<MemoryTableDrawerProps> = ({
         data-memory-drawer-surface
         data-panel={activeTab}
         data-density="comfortable"
-        className="!bottom-0 !top-auto z-50 flex h-[84dvh] max-h-[84dvh] w-full max-w-lg !translate-y-0 flex-col gap-0 overflow-hidden rounded-b-none rounded-t-3xl border-x-0 border-b-0 border-t border-border/70 bg-background p-0 shadow-xl env-bottom sm:!bottom-auto sm:!top-1/2 sm:h-[82vh] sm:max-h-[720px] sm:!-translate-y-1/2 sm:rounded-3xl sm:border [&_button]:touch-manipulation [&_button]:outline-none [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-primary/25 [&_button]:disabled:cursor-not-allowed [&_button]:disabled:opacity-50"
+        className="!bottom-0 !top-auto z-50 flex h-[84dvh] max-h-[84dvh] w-full max-w-lg !translate-y-0 flex-col gap-0 overflow-hidden rounded-b-none rounded-t-3xl border-x-0 border-b-0 border-t border-border/70 bg-background p-0 shadow-xl env-bottom data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-6 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-6 sm:!bottom-auto sm:!top-1/2 sm:h-[82vh] sm:max-h-[720px] sm:!-translate-y-1/2 sm:rounded-3xl sm:border [&_button]:touch-manipulation [&_button]:outline-none [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-primary/25 [&_button]:disabled:cursor-not-allowed [&_button]:disabled:opacity-50"
       >
+
+        {/* Bottom sheet drag handle (mobile) */}
+        <div className="flex shrink-0 justify-center pt-2 sm:hidden" aria-hidden="true">
+          <span className="h-1 w-10 rounded-full bg-muted-foreground/25" />
+        </div>
 
         {/* Header Section */}
         <div className="flex min-h-11 items-center justify-between border-b border-border/45 bg-background px-3.5 py-1.5 shrink-0">
           <div className="min-w-0">
-            <p className="text-[9px] font-medium text-muted-foreground">{t("memory_drawer.title")}</p>
+            <p className="text-[11px] font-medium text-muted-foreground">{t("memory_drawer.title")}</p>
             <DialogTitle className="truncate text-sm font-semibold tracking-[-0.01em] text-foreground">
               {panelTitle}
             </DialogTitle>
@@ -128,12 +142,27 @@ export const MemoryTableDrawer: React.FC<MemoryTableDrawerProps> = ({
               type="button"
               onClick={onClose}
               aria-label="关闭会话资料"
-              className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
+              className="flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
             >
               <X className="size-4" />
             </button>
           </div>
         </div>
+
+        {/* 日常记忆面板单行切换栏（调试面板 prompt / mvu 保持独立聚焦，不混排） */}
+        {showMemoryTabBar && (
+          <div className="shrink-0 border-b border-border/45 bg-muted/20 px-3 py-1.5">
+            <SegmentedTabs
+              ariaLabel={t("memory_drawer.title")}
+              value={activeTab}
+              onChange={(next) => setSelectedTab(next)}
+              items={availableMemoryPanels.map((panel) => ({
+                id: panel,
+                label: t(PANEL_LABEL_KEYS[panel]),
+              }))}
+            />
+          </div>
+        )}
 
         {/* Inner Content Area */}
         <div

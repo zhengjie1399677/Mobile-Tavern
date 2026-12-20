@@ -253,7 +253,7 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
     <div className="space-y-3 text-xs text-foreground">
       
       {/* 顶部简短提示 */}
-      <div className="rounded-lg border border-border/30 bg-muted/30 px-2.5 py-2 text-[10px] font-medium leading-4 text-muted-foreground">
+      <div className="rounded-lg border border-border/30 bg-muted/30 px-2.5 py-2 text-[11px] font-medium leading-relaxed text-muted-foreground">
         {t("dict_tab.info")}
       </div>
 
@@ -283,7 +283,7 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
             onClick={() => setIsAdding(!isAdding)}
             className={`flex min-h-9 items-center justify-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold transition ${
               isAdding
-                ? "bg-rose-950/20 text-rose-400 border-rose-900/35 hover:bg-rose-950/30"
+                ? "bg-destructive/10 text-destructive border-destructive/30 hover:bg-destructive/15"
                 : "bg-primary/10 text-primary border-primary/20 hover:bg-primary/15"
             }`}
           >
@@ -323,7 +323,7 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-muted-foreground text-[10px] mb-1 font-bold">{t("dict_tab.form_name_label")}</label>
+              <label className="block text-muted-foreground text-[11px] mb-1 font-bold">{t("dict_tab.form_name_label")}</label>
               <MemoryDrawerInput
                 type="text"
                 placeholder={t("dict_tab.form_name_placeholder")}
@@ -333,7 +333,7 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
               />
             </div>
             <div>
-              <label className="block text-muted-foreground text-[10px] mb-1 font-bold">{t("dict_tab.form_type_label")}</label>
+              <label className="block text-muted-foreground text-[11px] mb-1 font-bold">{t("dict_tab.form_type_label")}</label>
               <MemoryDrawerSelect
                 value={newType}
                 onValueChange={(v) => setNewType(v as EntityType)}
@@ -350,7 +350,7 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
           </div>
 
           <div>
-            <label className="block text-muted-foreground text-[10px] mb-1 font-bold">{t("dict_tab.form_aliases_label")}</label>
+            <label className="block text-muted-foreground text-[11px] mb-1 font-bold">{t("dict_tab.form_aliases_label")}</label>
             <MemoryDrawerInput
               type="text"
               placeholder={t("dict_tab.form_aliases_placeholder")}
@@ -402,14 +402,14 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
             <button
               key={type.value}
               onClick={() => setSelectedType(type.value)}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition flex items-center gap-1 shrink-0 ${
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition flex items-center gap-1 shrink-0 ${
                 active
                   ? "bg-primary/20 border-primary text-primary"
                   : "bg-muted/40 border-border/45 text-muted-foreground hover:bg-muted/65"
               }`}
             >
               <span>{t(type.labelKey)}</span>
-              <span className={`px-1 rounded-full text-[9px] ${
+              <span className={`px-1 rounded-full text-[11px] font-mono ${
                 active ? "bg-primary/30 text-primary" : "bg-muted/80 text-muted-foreground/70"
               }`}>
                 {count}
@@ -428,7 +428,7 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
         <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 px-5 py-6 text-center text-muted-foreground">
           <BookOpen className="size-7 opacity-35" />
           <span className="text-xs font-bold">{t("dict_tab.no_match")}</span>
-          <p className="text-[10px] max-w-xs text-muted-foreground/75 mt-1">
+          <p className="text-[11px] max-w-xs text-muted-foreground/80 mt-1">
             {searchQuery || selectedType !== "all"
               ? t("dict_tab.no_match_tip_filter")
               : t("dict_tab.no_match_tip_empty")}
@@ -449,10 +449,10 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
                       <span className="text-xs font-bold text-foreground">
                         {getEntityTypeIcon(entry.type)} {entry.entity}
                       </span>
-                      <span className="text-[9px] font-mono font-bold bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
+                      <span className="ui-status-chip font-mono">
                         {t("dict_tab.mention_count", { count: entry.count })}
                       </span>
-                      <span className="text-[9px] font-medium border border-border/50 text-muted-foreground px-1.5 py-0.5 rounded bg-muted/30">
+                      <span className="ui-status-chip">
                         {getEntityTypeLabel(entry.type)}
                       </span>
                     </div>
@@ -460,18 +460,18 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
                     {/* 别名显示 */}
                     {!isEditing && (
                       <div className="flex items-center gap-1 mt-1.5 flex-wrap">
-                        <span className="text-[9px] text-muted-foreground/70 shrink-0">{t("dict_tab.aliases_label")}</span>
+                        <span className="text-[11px] text-muted-foreground/80 shrink-0">{t("dict_tab.aliases_label")}</span>
                         {Array.isArray(entry.aliases) && entry.aliases.length > 0 ? (
                           entry.aliases.map((a: string, idx: number) => (
                             <span
                               key={idx}
-                              className="text-[9px] font-semibold bg-primary/5 border border-primary/10 text-primary px-1.5 py-0.5 rounded"
+                              className="ui-status-chip ui-status-chip-info"
                             >
                               {a}
                             </span>
                           ))
                         ) : (
-                          <span className="text-[9px] text-muted-foreground/40 italic">{t("dict_tab.no_aliases")}</span>
+                          <span className="text-[11px] text-muted-foreground/50 italic">{t("dict_tab.no_aliases")}</span>
                         )}
                       </div>
                     )}
@@ -514,7 +514,7 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
 
                 {/* 详情卡片折叠展开 */}
                 {expandedEntryId === entry.id && (
-                  <div className="text-[10px] space-y-1.5 bg-muted/20 border border-border/30 rounded-lg p-2 font-medium text-muted-foreground leading-relaxed animate-in fade-in slide-in-from-top-1 duration-150">
+                  <div className="text-[11px] space-y-1.5 bg-muted/20 border border-border/30 rounded-lg p-2 font-medium text-muted-foreground leading-relaxed animate-in fade-in slide-in-from-top-1 duration-150">
                     <div className="flex justify-between">
                       <span>{t("dict_tab.detail_first_seen")}</span>
                       <span className="font-semibold text-foreground">
@@ -555,13 +555,13 @@ function DictTab({ activeSession, showCustomAlert, showCustomConfirm }: DictTabP
                     />
                     <button
                       onClick={() => handleSaveAliases(entry.entity, entry)}
-                      className="px-2 py-1 text-[10px] font-bold bg-primary text-primary-foreground rounded hover:bg-primary/95 flex items-center gap-0.5 shadow-sm"
+                      className="px-2.5 py-1 text-[11px] font-bold bg-primary text-primary-foreground rounded hover:bg-primary/95 flex items-center gap-0.5 shadow-sm"
                     >
                       <Check className="w-3 h-3" /> {t("dict_tab.save")}
                     </button>
                     <button
                       onClick={() => setEditingEntryId(null)}
-                      className="px-2 py-1 text-[10px] font-bold border border-border rounded text-muted-foreground hover:bg-muted"
+                      className="px-2.5 py-1 text-[11px] font-bold border border-border rounded text-muted-foreground hover:bg-muted"
                     >
                       {t("dict_tab.cancel")}
                     </button>

@@ -154,7 +154,7 @@ export default function ToolPluginManagerSection(): React.JSX.Element {
       <div className="surface-card rounded-2xl p-3 rim-light space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-300">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
               <Wrench className="h-4 w-4" />
             </span>
             <div className="min-w-0">
@@ -210,15 +210,15 @@ export default function ToolPluginManagerSection(): React.JSX.Element {
         <div className="grid grid-cols-3 gap-1.5 pt-0.5 border-t border-border/30 text-center">
           <div className="rounded-lg bg-muted/40 py-1 border border-border/20">
             <span className="text-xs font-bold text-foreground font-mono">{displayPlugins.length} </span>
-            <span className="text-[10px] text-muted-foreground">总插件</span>
+            <span className="text-[11px] text-muted-foreground">总插件</span>
           </div>
-          <div className="rounded-lg bg-cyan-500/10 py-1 border border-cyan-500/20">
-            <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400 font-mono">{enabledCount} </span>
-            <span className="text-[10px] text-cyan-700 dark:text-cyan-300">允许装载</span>
+          <div className="rounded-lg bg-primary/10 py-1 border border-primary/20">
+            <span className="text-xs font-bold text-primary font-mono">{enabledCount} </span>
+            <span className="text-[11px] text-primary">允许装载</span>
           </div>
-          <div className="rounded-lg bg-amber-500/10 py-1 border border-amber-500/20">
-            <span className="text-xs font-bold text-amber-600 dark:text-amber-400 font-mono">{awaitingPermissionCount} </span>
-            <span className="text-[10px] text-amber-700 dark:text-amber-300">待授权</span>
+          <div className="rounded-lg bg-muted/60 py-1 border border-border/40">
+            <span className="text-xs font-bold text-foreground font-mono">{awaitingPermissionCount} </span>
+            <span className="text-[11px] text-muted-foreground">待授权</span>
           </div>
         </div>
       </div>
@@ -361,14 +361,14 @@ function ToolPluginCard({
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-            plugin.enabled ? "bg-cyan-500/15 text-cyan-600 dark:text-cyan-300" : "bg-muted text-muted-foreground"
+            plugin.enabled ? "bg-primary/12 text-primary" : "bg-muted text-muted-foreground"
           }`}>
             {ready ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
           </span>
           <div className="min-w-0 flex-1 flex items-center gap-1.5 flex-wrap">
             <h3 className="text-xs font-bold text-foreground truncate">{plugin.manifest.name}</h3>
-            <span className="text-[10px] font-mono text-muted-foreground bg-muted/60 px-1 py-0.2 rounded">v{plugin.manifest.version}</span>
-            <span className="text-[10px] font-mono text-muted-foreground/80 bg-muted/40 px-1 py-0.2 rounded">{executionLabel(plugin.manifest)}</span>
+            <span className="ui-status-chip font-mono">v{plugin.manifest.version}</span>
+            <span className="ui-status-chip font-mono">{executionLabel(plugin.manifest)}</span>
             <StatusBadge plugin={plugin} registered={registered} runtimeFailure={runtimeFailure} />
           </div>
         </div>
@@ -397,7 +397,7 @@ function ToolPluginCard({
             onClick={() => void onSetEnabled(!plugin.enabled)}
             className={`w-14 h-7 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center justify-center shadow-2xs ${
               plugin.enabled
-                ? "bg-cyan-500 hover:bg-cyan-600 text-white"
+                ? "bg-primary hover:bg-primary/90 text-primary-foreground"
                 : "border border-border/70 bg-background/80 hover:bg-muted text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -453,7 +453,7 @@ function ToolPluginCard({
                     <div key={credential.id} className="flex items-center gap-2 rounded-lg border border-border/50 bg-card/60 p-1.5">
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-foreground">{credential.label}</p>
-                        <p className="text-[10px] text-muted-foreground">{credential.required ? "必需" : "可选"} · {configured ? "已加密配置" : "未配置"}</p>
+                        <p className="text-[11px] text-muted-foreground">{credential.required ? "必需" : "可选"} · {configured ? "已加密配置" : "未配置"}</p>
                       </div>
                       <button type="button" disabled={busy} onClick={() => void onSetCredential(credential.id, credential.label)} className="h-6.5 rounded border border-border bg-background px-2 text-[11px] font-semibold text-foreground hover:bg-muted transition-all active:scale-95">{configured ? "更新" : "配置"}</button>
                       {configured && <button type="button" disabled={busy} onClick={() => void onDeleteCredential(credential.id)} className="h-6.5 rounded border border-destructive/25 bg-destructive/10 text-destructive hover:bg-destructive/20 px-2 text-[11px] font-semibold transition-all active:scale-95">清除</button>}
@@ -471,7 +471,7 @@ function ToolPluginCard({
                 <div key={tool.id} className="rounded-lg border border-border/50 bg-card/60 p-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-mono text-xs font-bold text-foreground">{tool.id}</span>
-                    <span className="rounded bg-muted px-1.5 py-0.2 text-[10px] text-muted-foreground">{riskLabel(tool.riskLevel)} · {effectLabel(tool.sideEffect)}</span>
+                    <span className="ui-status-chip">{riskLabel(tool.riskLevel)} · {effectLabel(tool.sideEffect)}</span>
                   </div>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{tool.description}</p>
                 </div>
@@ -482,7 +482,7 @@ function ToolPluginCard({
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-muted/25 p-1.5">
             <div className="min-w-0">
               <p className="text-[11px] font-bold text-foreground">来源与版本</p>
-              <div className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
+              <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
                 <span className="truncate">{plugin.manifest.source.label}</span>
                 <span>· {sourceVerificationLabel(plugin.sourceVerification)}</span>
                 {plugin.manifest.source.url && <a href={plugin.manifest.source.url} target="_blank" rel="noreferrer" aria-label="打开插件来源" className="text-primary"><ExternalLink className="h-3.5 w-3.5" /></a>}
@@ -490,7 +490,7 @@ function ToolPluginCard({
             </div>
             <div className="flex shrink-0 gap-1">
               {plugin.history.map((version) => (
-                <button key={version.manifest.contentHash} type="button" onClick={() => void onRollback(version.manifest.contentHash, version.manifest.version)} className="flex h-6.5 items-center gap-0.5 rounded border border-border bg-background px-1.5 text-[10px] font-semibold text-foreground hover:bg-muted transition-all active:scale-95">
+                <button key={version.manifest.contentHash} type="button" onClick={() => void onRollback(version.manifest.contentHash, version.manifest.version)} className="flex h-6.5 items-center gap-0.5 rounded border border-border bg-background px-1.5 text-[11px] font-semibold text-foreground hover:bg-muted transition-all active:scale-95">
                   <RotateCcw className="h-2.5 w-2.5" />v{version.manifest.version}
                 </button>
               ))}
@@ -511,15 +511,15 @@ function PermissionRow({ permission, granted, disabled, onChange }: {
 }): React.JSX.Element {
   return (
     <div className="flex items-center gap-2 rounded-lg border border-border/50 bg-card/60 p-1.5">
-      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded ${granted ? "bg-emerald-500/15 text-emerald-600" : "bg-amber-500/10 text-amber-600"}`}>
+      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded ${granted ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
         {granted ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
           <span className="font-mono text-xs font-bold text-foreground">{permission.id}</span>
-          <span className="text-[10px] text-muted-foreground">{permission.optional ? "可选" : "必需"} · {riskLabel(permission.riskLevel)}</span>
+          <span className="text-[11px] text-muted-foreground">{permission.optional ? "可选" : "必需"} · {riskLabel(permission.riskLevel)}</span>
         </div>
-        <p className="text-[10px] leading-relaxed text-muted-foreground">{permission.reason}</p>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">{permission.reason}</p>
       </div>
       <button
         type="button"
@@ -528,7 +528,7 @@ function PermissionRow({ permission, granted, disabled, onChange }: {
         aria-label={`${granted ? "撤销" : "授予"}权限 ${permission.id}`}
         disabled={disabled}
         onClick={() => onChange(!granted)}
-        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${granted ? "bg-emerald-500" : "bg-muted-foreground/25"}`}
+        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${granted ? "bg-primary" : "bg-muted-foreground/25"}`}
       >
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${granted ? "translate-x-[18px]" : "translate-x-0.5"}`} />
       </button>
@@ -573,7 +573,7 @@ function InstallReviewDialog({ inspection, busy, onClose, onInstall }: {
                     : "无"}
                 />
               </div>
-              <div role="note" className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+              <div role="note" className="flex items-start gap-2 rounded-xl border border-border bg-muted/45 p-2.5 text-xs leading-relaxed text-foreground">
                 <ShieldAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-bold">来源风险提示</p>
@@ -588,14 +588,14 @@ function InstallReviewDialog({ inspection, busy, onClose, onInstall }: {
                 <p className="mb-1.5 text-xs font-bold text-foreground">请求权限（{manifest.permissions.length}）</p>
                 <div className="space-y-1.5">
                   {manifest.permissions.map((permission) => (
-                    <div key={permission.id} className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs">
+                    <div key={permission.id} className="rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-xs">
                       <span className="font-mono font-bold text-foreground">{permission.id}</span>
                       <span className="ml-2 text-muted-foreground">{permission.reason}</span>
                     </div>
                   ))}
                 </div>
               </div>
-              <button type="button" disabled={busy} onClick={onInstall} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 px-3 text-xs font-bold text-white transition-all active:scale-95 disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={onInstall} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary/90 px-3 text-xs font-bold text-primary-foreground transition-all active:scale-95 disabled:opacity-50">
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}
                 <span>确认导入，稍后授权</span>
               </button>
@@ -609,15 +609,15 @@ function InstallReviewDialog({ inspection, busy, onClose, onInstall }: {
 }
 
 function ReviewField({ label, value }: { label: string; value: string }): React.JSX.Element {
-  return <div className="rounded-xl border border-border/60 bg-card/70 p-2"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-0.5 break-words font-semibold text-xs text-foreground">{value}</p></div>;
+  return <div className="rounded-xl border border-border/60 bg-card/70 p-2"><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-0.5 break-words font-semibold text-xs text-foreground">{value}</p></div>;
 }
 
 function StatusBadge({ plugin, registered, runtimeFailure }: { plugin: InstalledToolPlugin; registered: boolean; runtimeFailure?: string }): React.JSX.Element {
-  if (runtimeFailure) return <span className="rounded-full bg-destructive/10 px-1.5 py-0.2 text-[10px] font-bold text-destructive">错误</span>;
-  if (registered) return <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">已注册</span>;
-  if (plugin.enabled) return <span className="rounded-full bg-cyan-500/15 px-1.5 py-0.2 text-[10px] font-bold text-cyan-700 dark:text-cyan-300">允许装载</span>;
-  if (hasRequiredPermissions(plugin)) return <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-bold text-muted-foreground">已授权 · 停用</span>;
-  return <span className="rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[10px] font-bold text-amber-700 dark:text-amber-300">待授权</span>;
+  if (runtimeFailure) return <span className="ui-status-chip ui-status-chip-danger">错误</span>;
+  if (registered) return <span className="ui-status-chip ui-status-chip-ok">已注册</span>;
+  if (plugin.enabled) return <span className="ui-status-chip ui-status-chip-info">允许装载</span>;
+  if (hasRequiredPermissions(plugin)) return <span className="ui-status-chip">已授权 · 停用</span>;
+  return <span className="ui-status-chip ui-status-chip-warn">待授权</span>;
 }
 
 function hasRequiredPermissions(plugin: InstalledToolPlugin): boolean {

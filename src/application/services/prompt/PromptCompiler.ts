@@ -1,9 +1,17 @@
 import { PromptSection, PromptNode, RuntimeContext, SectionPriority, SectionPhase } from "./types";
 import { PromptRenderer, XMLRenderer, MarkdownRenderer } from "./PromptRenderer";
 import { ModelCapabilityRegistry } from "../llmCompatibility";
+import { resolveEffectiveContextWindow } from "./contextWindow";
+import { estimatePromptTokens } from "./PromptTextUtils";
 import { Logger } from "../../../utils/logger";
 
 const logger = Logger.create("PromptCompiler");
+
+export interface PromptCompileResult {
+  text: string;
+  keptNodes: PromptNode[];
+  droppedNodes: PromptNode[];
+}
 
 export class PromptCompiler {
   private static readonly PHASE_ORDER: SectionPhase[] = [
@@ -21,17 +29,7 @@ export class PromptCompiler {
   };
 
   private estimateTokens(text: string): number {
-    if (!text) return 0;
-    let asciiCount = 0;
-    let nonAsciiCount = 0;
-    for (let i = 0; i < text.length; i++) {
-      if (text.charCodeAt(i) <= 127) {
-        asciiCount++;
-      } else {
-        nonAsciiCount++;
-      }
-    }
-    return Math.ceil(asciiCount * 0.25 + nonAsciiCount * 2.0);
+    return estimatePromptTokens(text);
   }
 
   private renderWithChineseHierarchy(nodes: PromptNode[], renderer: PromptRenderer, context: RuntimeContext): string {
@@ -141,6 +139,10 @@ export class PromptCompiler {
   }
 
   compile(sections: PromptSection[], context: RuntimeContext): string {
+    return this.compileWithReport(sections, context).text;
+  }
+
+  compileWithReport(sections: PromptSection[], context: RuntimeContext): PromptCompileResult {
     const activeSections = sections.filter(s => s.enabled);
     const nodes: PromptNode[] = [];
 
@@ -165,8 +167,11 @@ export class PromptCompiler {
 
     let compiledText = this.renderWithChineseHierarchy(nodes, renderer, context);
 
-    // 上下文上限优先级：用户自定义配置 -> 模型推荐上限 -> 200000 兜底
-    const safeLimit = context.settings.api?.contextLimit || caps.contextWindow || 200000;
+    // 上下文上限优先级：用户配置 -> 已知模型能力表 -> 保守 32k 默认值
+    const safeLimit = resolveEffectiveContextWindow(context.settings);
+
+    const nodesToKeep = new Set<string>(nodes.map(n => n.id));
+    const droppedNodeIds = new Set<string>();
 
     // Token Budget Defense (Trimming)
     let estimatedTokens = this.estimateTokens(compiledText);
@@ -180,10 +185,9 @@ export class PromptCompiler {
         return weightA - weightB; // Ascending priority (Low -> Normal -> High)
       });
 
-      const nodesToKeep = new Set<string>(nodes.map(n => n.id));
-
       for (const nodeToTrim of trimmableNodes) {
         nodesToKeep.delete(nodeToTrim.id);
+        droppedNodeIds.add(nodeToTrim.id);
         const filteredNodes = nodes.filter(n => nodesToKeep.has(n.id));
         compiledText = this.renderWithChineseHierarchy(filteredNodes, renderer, context);
         estimatedTokens = this.estimateTokens(compiledText);
@@ -193,6 +197,10 @@ export class PromptCompiler {
       }
     }
 
-    return compiledText.replace(/\n{3,}/g, "\n\n").trim();
+    return {
+      text: compiledText.replace(/\n{3,}/g, "\n\n").trim(),
+      keptNodes: nodes.filter(n => nodesToKeep.has(n.id)),
+      droppedNodes: nodes.filter(n => droppedNodeIds.has(n.id)),
+    };
   }
 }

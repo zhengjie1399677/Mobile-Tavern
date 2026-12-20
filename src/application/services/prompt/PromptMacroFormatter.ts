@@ -1,4 +1,9 @@
-import type { CharacterCard } from "../../../types";
+import type { CharacterCard, Message } from "../../../types";
+import {
+  applyBuiltinUtilityMacros,
+  applyExtendedVariableMacros,
+  extendPromptMacroMap,
+} from "./PromptMacroBuiltins";
 
 /**
  * `{{setvar}}` / `{{getvar}}` 的作用域。
@@ -12,9 +17,17 @@ import type { CharacterCard } from "../../../types";
  * （`runtimePluginState["mobile-tavern.sillytavern-compat"]`，旧 `session.variables` 仅作读取降级），
  * 调用方负责用权威状态播种，禁止把它当成第二套变量存储去持久化。
  */
+export interface PromptMacroVariableMutations {
+  set: Record<string, string>;
+  deleted: string[];
+}
+
 export interface PromptMacroVariableScope {
   get(name: string): string | undefined;
   set(name: string, value: string): void;
+  has?(name: string): boolean;
+  delete?(name: string): void;
+  snapshotMutations?(): PromptMacroVariableMutations | null;
 }
 
 /**
@@ -28,6 +41,8 @@ export function createPromptMacroVariableScope(
   seed?: Record<string, unknown> | null,
 ): PromptMacroVariableScope {
   const values = new Map<string, string>();
+  const dirtySet = new Map<string, string>();
+  const dirtyDeleted = new Set<string>();
   for (const [name, value] of Object.entries(seed ?? {})) {
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
       values.set(name, String(value));
@@ -36,7 +51,25 @@ export function createPromptMacroVariableScope(
   return {
     get: (name) => values.get(name),
     set: (name, value) => {
+      const prev = values.get(name);
+      if (prev === value && !dirtyDeleted.has(name)) return;
       values.set(name, value);
+      dirtyDeleted.delete(name);
+      dirtySet.set(name, value);
+    },
+    has: (name) => values.has(name),
+    delete: (name) => {
+      if (!values.has(name) && !dirtySet.has(name)) return;
+      values.delete(name);
+      dirtySet.delete(name);
+      dirtyDeleted.add(name);
+    },
+    snapshotMutations: () => {
+      if (dirtySet.size === 0 && dirtyDeleted.size === 0) return null;
+      return {
+        set: Object.fromEntries(dirtySet.entries()),
+        deleted: [...dirtyDeleted.values()],
+      };
     },
   };
 }
@@ -61,6 +94,21 @@ export interface PromptMacroParams {
   variables?: any;
   /** 变量宏作用域；缺省时 `{{setvar}}`/`{{getvar}}` 不做解释（保持既有原样保留行为）。 */
   variableScope?: PromptMacroVariableScope;
+  /** ST 1.19.0 扩展上下文（按需传入，未传则不替换对应宏）。 */
+  input?: string;
+  model?: string;
+  charVersion?: string;
+  charFirstMessage?: string;
+  charAlternateGreetings?: readonly string[];
+  charCreatorNotes?: string;
+  charDepthPrompt?: string;
+  maxContext?: number;
+  maxResponse?: number;
+  group?: string;
+  isMobile?: boolean;
+  original?: string;
+  messages?: readonly Message[];
+  outlets?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** 将变量对象格式化为 YAML 字符串，并过滤 `$` 前缀隐藏变量。 */
@@ -138,6 +186,7 @@ export function replacePromptMacros(text: string, params: PromptMacroParams): st
       if (key) scope.set(key, value);
       return "";
     });
+    result = applyExtendedVariableMacros(result, scope);
   }
   if (params.variables) {
     result = result.replace(/\{\{format_message_variable::([^}]+)\}\}/gi, (_match, path) => {
@@ -150,8 +199,10 @@ export function replacePromptMacros(text: string, params: PromptMacroParams): st
   if (scope) {
     result = result.replace(GETVAR_MACRO, (_match, name: string) => scope.get(name.trim()) ?? "");
   }
+  const extendedMap = extendPromptMacroMap(macroMap, params);
+  result = applyBuiltinUtilityMacros(result, params, extendedMap);
   return result.replace(/\{\{([a-zA-Z0-9_]+)\}\}/gi, (match, key) =>
-    macroMap[key.toLowerCase()] ?? match
+    extendedMap[key.toLowerCase()] ?? match
   );
 }
 

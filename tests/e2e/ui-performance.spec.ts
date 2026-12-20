@@ -307,7 +307,7 @@ test.describe("Web 与移动 WebView UI 性能契约", () => {
     const tablist = page.locator('[data-ui="main-tab-bar"]');
     await expect(tablist).toBeVisible({ timeout: 60_000 });
 
-    for (const tabId of ["characters", "chat-history", "global-worldbook", "settings"]) {
+    for (const tabId of ["characters", "chat-history", "resources", "settings"]) {
       const tab = tablist.locator(`[data-tab-id="${tabId}"]`);
       await tab.click();
       await expect(page.locator('[data-ui="main-tab-content"]')).toHaveAttribute("data-active-tab", tabId);

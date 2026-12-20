@@ -113,7 +113,7 @@ describe("MemoryTableDrawer", () => {
     expect(await screen.findByText("角色")).toBeInTheDocument();
   }, 25_000);
 
-  it("使用较短的纯色独立面板，不在内容区重复展示其他功能标签", () => {
+  it("日常记忆抽屉内提供记忆面板切换栏，且不混入调试面板标签", async () => {
     renderWithI18n(
       <MemoryTableDrawer
         isOpen={true}
@@ -131,10 +131,36 @@ describe("MemoryTableDrawer", () => {
       .toHaveAttribute("data-density", "comfortable");
     expect(document.querySelector("[data-memory-drawer-surface]"))
       .toHaveAttribute("data-panel", "table");
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "会话资料" })).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "状态数据" })).toBeInTheDocument();
-    expect(screen.queryByText("故事年表")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "故事年表" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "记忆词典" })).toBeInTheDocument();
     expect(screen.queryByText("角色变量")).not.toBeInTheDocument();
+    expect(screen.queryByText("本轮提示词")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "记忆词典" }));
+    expect(document.querySelector("[data-memory-drawer-surface]"))
+      .toHaveAttribute("data-panel", "dict");
+  });
+
+  it("调试面板（本轮提示词）保持聚焦，不展示记忆切换栏", () => {
+    renderWithI18n(
+      <MemoryTableDrawer
+        isOpen={true}
+        onClose={onClose}
+        activeSession={makeSession()}
+        updateSessionMetadata={saveSession}
+        charName="Alice"
+        enableTableMemory={true}
+        enableAutoSummary={true}
+        initialTab="prompt"
+      />
+    );
+
+    expect(document.querySelector("[data-memory-drawer-surface]"))
+      .toHaveAttribute("data-panel", "prompt");
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "本轮提示词" })).toBeInTheDocument();
   });
 
   it("唤醒记忆入口可加载独立的事件记忆管理面板", async () => {

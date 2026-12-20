@@ -96,12 +96,12 @@ function hostnameOf(url: string): string {
 function RiskBadge({ risk }: { readonly risk: SessionModelToolSummary["riskLevel"] }) {
   return (
     <span
-      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
+      className={`shrink-0 ${
         risk === "high"
-          ? "bg-rose-500/12 text-rose-300"
+          ? "ui-status-chip ui-status-chip-danger"
           : risk === "medium"
-            ? "bg-amber-500/12 text-amber-300"
-            : "bg-emerald-500/12 text-emerald-300"
+            ? "ui-status-chip ui-status-chip-warn"
+            : "ui-status-chip ui-status-chip-ok"
       }`}
     >
       {riskLabel(risk)}
@@ -299,7 +299,7 @@ export function ToolsPanel({
                 >
                   <Icon className="size-3.5" />
                   {item.label}
-                  {item.count !== null && <span className="font-mono text-[10px] opacity-70">{item.count}</span>}
+                  {item.count !== null && <span className="font-mono text-[11px] opacity-75">{item.count}</span>}
                 </button>
               );
             })}
@@ -343,7 +343,7 @@ export function ToolsPanel({
                           {tool.name}
                         </span>
                         <RiskBadge risk={tool.riskLevel} />
-                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                        <span className="ui-status-chip shrink-0">
                           {policyLabel(tool.policy)}
                         </span>
                       </div>
@@ -389,7 +389,7 @@ export function ToolsPanel({
                             </span>
                             <RiskBadge risk={tool.riskLevel} />
                             {tool.policy !== "allow" && (
-                              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              <span className="ui-status-chip shrink-0">
                                 {policyLabel(tool.policy)}
                               </span>
                             )}
@@ -435,7 +435,7 @@ export function ToolsPanel({
                         <label key={field.key} className="block space-y-1">
                           <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                             <span className="font-mono text-foreground">{field.key}</span>
-                            {field.required && <span className="text-rose-400">*</span>}
+                            {field.required && <span className="text-destructive">*</span>}
                             {field.description && (
                               <span className="truncate opacity-80">· {field.description}</span>
                             )}
@@ -492,18 +492,18 @@ export function ToolsPanel({
                     </div>
                   )}
 
-                  {runError && <p className="text-[11px] font-medium text-rose-400">{runError}</p>}
+                  {runError && <p className="text-[11px] font-medium text-destructive">{runError}</p>}
 
                   {runResult ? (
                     <div className="space-y-2">
                       <div
                         className={`rounded-xl border px-3 py-2 ${
                           runResult.isError
-                            ? "border-rose-500/30 bg-rose-500/10"
-                            : "border-emerald-500/25 bg-emerald-500/8"
+                            ? "border-destructive/30 bg-destructive/10"
+                            : "border-primary/25 bg-primary/8"
                         }`}
                       >
-                        <p className={`text-[11px] font-semibold ${runResult.isError ? "text-rose-300" : "text-emerald-300"}`}>
+                        <p className={`text-[11px] font-semibold ${runResult.isError ? "text-destructive" : "text-primary"}`}>
                           {runResult.isError ? "执行失败" : `执行成功 · 耗时 ${runResult.durationMs}ms`}
                         </p>
                         <pre className="mt-1 max-h-40 overflow-y-auto overscroll-contain whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-foreground/90">
@@ -568,7 +568,7 @@ export function ToolsPanel({
                           重试
                         </button>
                       </div>
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-[11px] text-muted-foreground">
                         {runResult.isError
                           ? "失败结果不会进入对话；修改参数后重试。"
                           : "只把结果正文插入输入框，可编辑后再发送。"}
@@ -612,7 +612,7 @@ export function ToolsPanel({
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-semibold text-foreground">
                             {command.label || command.name}
-                            <span className="ml-1 font-mono text-[10px] font-normal text-muted-foreground">
+                            <span className="ml-1 font-mono text-[11px] font-normal text-muted-foreground">
                               /{command.name}
                             </span>
                           </span>
@@ -634,7 +634,7 @@ export function ToolsPanel({
           {tab === "mcp" && (
             <div className="flex min-h-0 flex-1 flex-col">
               {!externalCapabilitiesEnabled && (
-                <p className="flex items-center gap-1 px-4 pb-1 text-[10.5px] text-amber-300/90">
+                <p className="ui-status-chip ui-status-chip-warn mx-4 mb-1 inline-flex w-fit items-center gap-1">
                   <ShieldAlert className="size-3" />
                   外部能力总开关关闭时，MCP 分区不可用
                 </p>

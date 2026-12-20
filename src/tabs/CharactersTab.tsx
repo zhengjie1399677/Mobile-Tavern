@@ -45,6 +45,7 @@ export default function CharactersTab() {
     totalSessionCount,
     areSessionCountsReady,
     activeCharId,
+    isSending,
     showCustomConfirm,
     selectCharacter,
     handleAddNewCharacter,
@@ -63,6 +64,7 @@ export default function CharactersTab() {
     totalSessionCount: state.totalSessionCount,
     areSessionCountsReady: state.areSessionCountsReady,
     activeCharId: state.activeCharId,
+    isSending: state.isSending,
     showCustomConfirm: state.showCustomConfirm,
     selectCharacter: state.selectCharacter,
     handleAddNewCharacter: state.handleAddNewCharacter,
@@ -388,10 +390,16 @@ export default function CharactersTab() {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-1.5 pt-1.5">
-                  <span className="max-w-full truncate text-[10px] bg-primary/10 border border-primary/20 text-primary px-2 py-0.5 rounded-full flex items-center gap-1 font-medium select-none">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5">
+                  <span className="max-w-full truncate text-[11px] bg-primary/10 border border-primary/20 text-primary px-2 py-0.5 rounded-full flex items-center gap-1 font-medium select-none">
                     <RefreshCw className={`h-2.5 w-2.5 ${areSessionCountsReady ? "" : "animate-spin"}`} /> {t("characters_tab.branch_count", { count: areSessionCountsReady ? String(branchCount) : "…" })}
                   </span>
+                  {isActive && isSending && (
+                    <span className="ui-status-chip ui-status-chip-info inline-flex items-center gap-1 font-semibold">
+                      <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+                      生成中 · 返回
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

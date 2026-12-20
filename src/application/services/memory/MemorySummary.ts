@@ -25,6 +25,7 @@ import type { MessageRecord } from './types';
 import { API_ENDPOINT } from '../../../utils/apiClient';
 import { resolveApiCredentials, TrialExhaustedError, TrialKeyFetchError } from '../../../utils/resolveApiCredentials';
 import { Logger } from '../../../utils/logger';
+import { recordAutoSummaryDiagnostic } from '../../diagnostics/llmDiagnosticsStore';
 
 const logger = Logger.create('MemorySummary');
 
@@ -51,6 +52,22 @@ const FALLBACK_LOCATION = '未知地点';
 /** 地点字段最大长度（兜底截断） */
 const LOCATION_MAX_LEN = 8;
 
+/** 自动总结同一边界失败后的阶梯冷却时长（ms）：2 分钟 → 10 分钟 → 60 分钟。 */
+const SUMMARY_FAILURE_COOLDOWNS_MS = [2 * 60_000, 10 * 60_000, 60 * 60_000] as const;
+
+interface SummaryFailureState {
+  boundaryKey: string;
+  failures: number;
+  retryAfterMs: number;
+}
+
+function isAbortError(error: unknown): boolean {
+  return typeof error === 'object'
+    && error !== null
+    && 'name' in error
+    && error.name === 'AbortError';
+}
+
 // ===== 内部工具 =====
 
 /** 生成唯一 ID（与旧服务保持一致的前缀风格） */
@@ -69,6 +86,8 @@ export class MemorySummary {
   private abortController: AbortController | null = null;
   /** 同一会话同一时刻只允许一个总结事务，避免重复卡片和边界竞争。 */
   private summaryTasks = new Map<string, Promise<ChatSession>>();
+  /** 自动总结失败退避状态，防止同一批消息边界每轮无限重试烧 token。 */
+  private summaryFailures = new Map<string, SummaryFailureState>();
 
   constructor(storage: MemoryStorage) {
     this.storage = storage;
@@ -98,6 +117,7 @@ export class MemorySummary {
       else signal.addEventListener('abort', () => this.abortController?.abort());
     }
     this.abortController?.abort();
+    this.summaryFailures.clear();
   }
 
   /**
@@ -223,6 +243,28 @@ export class MemorySummary {
     }
 
     const messagesToCompress = messages;
+    const lastCompressedId = messagesToCompress[messagesToCompress.length - 1].id;
+    const boundaryKey = `${session.lastSummarizedMessageId ?? 'start'}:${lastCompressedId}`;
+
+    // 自动总结同一批消息失败后进入冷却，避免推理模型返回空正文或中转异常时每轮无脑重打同一请求。
+    if (!force) {
+      const failure = this.summaryFailures.get(session.id);
+      if (failure && failure.boundaryKey === boundaryKey && Date.now() < failure.retryAfterMs) {
+        logger.info('Auto summary in failure cooldown, skipping', {
+          sessionId: session.id,
+          failures: failure.failures,
+          retryAfterMs: failure.retryAfterMs,
+        });
+        recordAutoSummaryDiagnostic({
+          status: 'skipped',
+          sessionId: session.id,
+          failures: failure.failures,
+          retryAfterMs: failure.retryAfterMs,
+          timestamp: Date.now(),
+        });
+        return session;
+      }
+    }
 
     // 4. 免 Key 模式降级
     if (!settings.api.apiKey || !settings.api.apiKey.trim()) {
@@ -235,18 +277,36 @@ export class MemorySummary {
     // 5. 调用 LLM 生成摘要
     if (activeSignal?.aborted) return session;
 
-    const compiledSummary = await this.generateSummary(
-      messagesToCompress,
-      settings,
-      activeCharacter,
-      activeSignal
-    );
+    let compiledSummary: string;
+    try {
+      compiledSummary = await this.generateSummary(
+        messagesToCompress,
+        settings,
+        activeCharacter,
+        activeSignal
+      );
+    } catch (error) {
+      if (!activeSignal?.aborted && !isAbortError(error)) {
+        this.recordSummaryFailure(session.id, boundaryKey);
+      }
+      throw error;
+    }
 
     if (activeSignal?.aborted) return session;
 
     if (!compiledSummary) {
+      this.recordSummaryFailure(session.id, boundaryKey);
       throw new Error('记忆整理失败，请检查API连接。');
     }
+
+    this.summaryFailures.delete(session.id);
+    recordAutoSummaryDiagnostic({
+      status: 'ok',
+      sessionId: session.id,
+      failures: 0,
+      retryAfterMs: null,
+      timestamp: Date.now(),
+    });
 
     // 6. 构造 SummaryCard（瘦身版：砍掉 5 条正则状态抽离）
     const newCard = this.buildSummaryCard(
@@ -351,6 +411,8 @@ export class MemorySummary {
           reqBody,
           bypassProxy: settings.api.bypassProxy,
           forceBasicParams: settings.api.forceBasicParams,
+          // 摘要任务不需要思维链；关闭推理避免推理模型把 max_tokens 预算全消耗在思考上导致返回空正文。
+          disableReasoning: true,
         },
         signal
       );
@@ -426,6 +488,25 @@ export class MemorySummary {
       // 砍掉 5 条正则状态抽离：condition / inventory / bonding 不再生成
       lastMessageId,
     };
+  }
+
+  private recordSummaryFailure(sessionId: string, boundaryKey: string): void {
+    const prev = this.summaryFailures.get(sessionId);
+    const failures = prev && prev.boundaryKey === boundaryKey ? prev.failures + 1 : 1;
+    const cooldownIndex = Math.min(failures - 1, SUMMARY_FAILURE_COOLDOWNS_MS.length - 1);
+    const retryAfterMs = Date.now() + SUMMARY_FAILURE_COOLDOWNS_MS[cooldownIndex];
+    this.summaryFailures.set(sessionId, {
+      boundaryKey,
+      failures,
+      retryAfterMs,
+    });
+    recordAutoSummaryDiagnostic({
+      status: 'cooldown',
+      sessionId,
+      failures,
+      retryAfterMs,
+      timestamp: Date.now(),
+    });
   }
 
   /**

@@ -1,5 +1,6 @@
 import type {
   CompatibilityWorldInfoResolverRequest,
+  WorldInfoGlobalScanData,
 } from "../../application/compatibility/contracts";
 import type { LorebookEntry, Message } from "../../types";
 import {
@@ -57,6 +58,20 @@ function sourceString(entry: LorebookEntry, ...keys: string[]): string | undefin
 }
 
 /**
+ * 解析 ST `delay_until_recursion`：
+ * 勾选框默认值为布尔 `true`，语义等价于等级 `1`（见 ST world-info.js:3783, 4756）。
+ */
+function resolveDelayUntilRecursion(entry: LorebookEntry): number {
+  const raw = sourceValue(entry, "delay_until_recursion")
+    ?? sourceValue(entry, "delayUntilRecursion")
+    ?? entry.delayUntilRecursion;
+  if (raw === true) return 1;
+  if (raw === false || raw === null || raw === undefined) return 0;
+  const parsed = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+}
+
+/**
  * 次要关键词策略。来源里的 ST 枚举优先（历史数据归一字段可能来自旧编码），
  * 其次是归一字段本身；两者都没有时按 ST 默认的 AND ANY 处理。
  */
@@ -69,44 +84,157 @@ function selectiveLogic(entry: LorebookEntry, secondaryKeyCount: number): Select
   return secondaryKeyCount > 0 ? "AND_ANY" : "NONE";
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function matchesKey(key: string, entry: LorebookEntry, scanText: string): boolean {
   const trimmed = key.trim();
   if (!trimmed) return false;
   const caseSensitive = sourceBoolean(entry, "case_sensitive", "caseSensitive") ?? entry.caseSensitive ?? false;
   const useRegex = sourceBoolean(entry, "use_regex", "useRegex") ?? entry.useRegex ?? false;
-  if (!useRegex) {
-    return caseSensitive
-      ? scanText.includes(trimmed)
-      : scanText.toLocaleLowerCase().includes(trimmed.toLocaleLowerCase());
-  }
-  try {
-    if (isPotentiallyCatastrophicRegex(trimmed)) {
+  // 对齐 ST world-info.js:339-342：即使未显式开启 useRegex，`/pattern/flags` 字面量也按正则识别。
+  const slashMatch = trimmed.match(/^\/(.+)\/([dgimsuvy]*)$/i);
+  if (useRegex || slashMatch) {
+    try {
+      const pattern = slashMatch?.[1] ?? trimmed;
+      if (isPotentiallyCatastrophicRegex(pattern)) {
+        return caseSensitive
+          ? scanText.includes(trimmed)
+          : scanText.toLocaleLowerCase().includes(trimmed.toLocaleLowerCase());
+      }
+      const sourceFlags = slashMatch?.[2] ?? "";
+      // 若是显式 `/pattern/flags` 字面量则尊重其 flags（与 ST 一致）；仅无斜杠的 useRegex 按 caseSensitive 兜底。
+      const flags = slashMatch
+        ? sourceFlags
+        : caseSensitive
+          ? ""
+          : "i";
+      return new RegExp(pattern, flags).test(scanText);
+    } catch {
       return caseSensitive
         ? scanText.includes(trimmed)
         : scanText.toLocaleLowerCase().includes(trimmed.toLocaleLowerCase());
     }
-    const slashMatch = trimmed.match(/^\/(.+)\/([dgimsuvy]*)$/i);
-    const pattern = slashMatch?.[1] ?? trimmed;
-    const sourceFlags = slashMatch?.[2] ?? "";
-    const flags = caseSensitive ? sourceFlags.replace(/i/g, "") : sourceFlags.includes("i") ? sourceFlags : `${sourceFlags}i`;
-    return new RegExp(pattern, flags).test(scanText);
-  } catch {
-    return caseSensitive
-      ? scanText.includes(trimmed)
-      : scanText.toLocaleLowerCase().includes(trimmed.toLocaleLowerCase());
   }
+
+  const haystack = caseSensitive ? scanText : scanText.toLocaleLowerCase();
+  const needle = caseSensitive ? trimmed : trimmed.toLocaleLowerCase();
+  const matchWholeWords = sourceBoolean(entry, "match_whole_words", "matchWholeWords") ?? false;
+  if (matchWholeWords && needle.split(/\s+/).length === 1) {
+    return new RegExp(`(?:^|\\W)(${escapeRegExp(needle)})(?:$|\\W)`).test(haystack);
+  }
+  return haystack.includes(needle);
 }
 
-function scanTextFor(messages: readonly Message[], userInput: string, depth: number): string {
+function formatMessageForScan(
+  message: Message,
+  charName?: string,
+  userName?: string,
+): string {
+  if (!charName && !userName) return message.content;
+  const senderName = message.sender === "assistant"
+    ? charName
+    : message.sender === "user"
+      ? userName
+      : undefined;
+  return senderName ? `${senderName}: ${message.content}` : message.content;
+}
+
+function appendGlobalScanData(
+  entry: LorebookEntry,
+  base: string,
+  globalScanData?: WorldInfoGlobalScanData,
+): string {
+  if (!globalScanData) return base;
+  const parts = [base];
+  if (sourceBoolean(entry, "matchPersonaDescription", "match_persona_description") && globalScanData.personaDescription) {
+    parts.push(globalScanData.personaDescription);
+  }
+  if (sourceBoolean(entry, "matchCharacterDescription", "match_character_description") && globalScanData.characterDescription) {
+    parts.push(globalScanData.characterDescription);
+  }
+  if (sourceBoolean(entry, "matchCharacterPersonality", "match_character_personality") && globalScanData.characterPersonality) {
+    parts.push(globalScanData.characterPersonality);
+  }
+  if (sourceBoolean(entry, "matchCharacterDepthPrompt", "match_character_depth_prompt") && globalScanData.characterDepthPrompt) {
+    parts.push(globalScanData.characterDepthPrompt);
+  }
+  if (sourceBoolean(entry, "matchScenario", "match_scenario") && globalScanData.scenario) {
+    parts.push(globalScanData.scenario);
+  }
+  if (sourceBoolean(entry, "matchCreatorNotes", "match_creator_notes") && globalScanData.creatorNotes) {
+    parts.push(globalScanData.creatorNotes);
+  }
+  return parts.join("\n");
+}
+
+function scanTextFor(
+  messages: readonly Message[],
+  userInput: string,
+  depth: number,
+  charName?: string,
+  userName?: string,
+): string {
   const recentMessages = depth > 0 ? messages.slice(-depth) : [];
-  const text = `${userInput}\n${recentMessages.map((message) => message.content).join("\n")}`;
+  const head = depth > 0 ? (userName ? `${userName}: ${userInput}` : userInput) : "";
+  const lines = [head, ...recentMessages.map((message) => formatMessageForScan(message, charName, userName))]
+    .filter(Boolean);
+  const text = lines.join("\n");
   return text.length > DEFAULT_SCAN_CHARS ? text.slice(-DEFAULT_SCAN_CHARS) : text;
 }
 
+/**
+ * 对齐 ST world-info.js:5080：只有 `prevent_recursion` 阻止条目内容向下触发其他条目；
+ * `exclude_recursion` 仅禁止该条目被其他条目递归触发（incoming）。
+ */
 function contributesToRecursion(entry: LorebookEntry): boolean {
-  if (entry.preventRecursion === true || entry.excludeRecursion === true) return false;
-  return !(sourceBoolean(entry, "exclude_recursion", "excludeRecursion") === true ||
-    sourceBoolean(entry, "prevent_recursion", "preventRecursion") === true);
+  if (entry.preventRecursion === true) return false;
+  return sourceBoolean(entry, "prevent_recursion", "preventRecursion") !== true;
+}
+
+/** 读取条目开头声明的 ST 修饰符（`@@activate` / `@@dont_activate`）。 */
+function readEntryDecorators(entry: LorebookEntry): { activate: boolean; dontActivate: boolean } {
+  let activate = false;
+  let dontActivate = false;
+  for (const line of (entry.content ?? "").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("@@")) break;
+    const lowered = trimmed.toLowerCase();
+    if (lowered === "@@activate") activate = true;
+    else if (lowered === "@@dont_activate") dontActivate = true;
+  }
+  return { activate, dontActivate };
+}
+
+function passesTriggersFilter(entry: LorebookEntry, generationType?: string): boolean {
+  if (!generationType) return true;
+  const raw = sourceValue(entry, "triggers");
+  if (!Array.isArray(raw) || raw.length === 0) return true;
+  const triggers = raw.filter((item): item is string => typeof item === "string" && item.length > 0);
+  return triggers.length === 0 || triggers.includes(generationType);
+}
+
+function passesCharacterFilter(
+  entry: LorebookEntry,
+  charName?: string,
+  characterTags?: readonly string[],
+): boolean {
+  const rawFilter = sourceValue(entry, "characterFilter") ?? sourceValue(entry, "character_filter");
+  if (!rawFilter || typeof rawFilter !== "object" || Array.isArray(rawFilter)) return true;
+  const filter = rawFilter as Record<string, unknown>;
+  const names = Array.isArray(filter.names)
+    ? filter.names.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    : [];
+  const tags = Array.isArray(filter.tags)
+    ? filter.tags.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    : [];
+  if (names.length === 0 && tags.length === 0) return true;
+  const isExclude = filter.isExclude === true;
+  const nameHit = Boolean(charName && names.includes(charName));
+  const tagHit = Boolean(characterTags?.some((tag) => tags.includes(tag)));
+  const matched = nameHit || tagHit;
+  return isExclude ? !matched : matched;
 }
 
 function readKeyList(raw: unknown): string[] {
@@ -168,11 +296,70 @@ function passesSecondaryKeys(entry: LorebookEntry, match: (key: string) => boole
 }
 
 function entryOrder(entry: LorebookEntry): number {
-  return sourceNumber(entry, "order") ?? entry.order ?? 100;
+  return sourceNumber(entry, "order", "insertion_order") ?? entry.order ?? 100;
+}
+
+function computeGroupScore(entry: LorebookEntry, match: (key: string) => boolean): number {
+  const primary = readPrimaryKeys(entry);
+  if (primary.length === 0) return 0;
+  let score = primary.filter(match).length;
+  if (sourceBoolean(entry, "selective") !== false) {
+    const secondary = readSecondaryKeys(entry);
+    const logic = selectiveLogic(entry, secondary.length);
+    if (secondary.length > 0 && (logic === "AND_ANY" || logic === "AND_ALL")) {
+      const secondaryHits = secondary.filter(match).length;
+      if (logic === "AND_ANY" || secondaryHits === secondary.length) {
+        score += secondaryHits;
+      }
+    }
+  }
+  return score;
 }
 
 /**
- * SillyTavern World Info 兼容解析器。
+ * 同一 inclusion group 内只保留胜出条目：
+ * 优先保留 `groupOverride`，其次在启用 `useGroupScoring` 时按匹配得分取高者，
+ * 否则按 `groupWeight` / `order` 确定性裁决（避免测试与重生成抖动）。
+ */
+function resolveInclusionGroups(
+  candidates: ReadonlyArray<{ entry: LorebookEntry; score: number; pinned: boolean }>,
+): LorebookEntry[] {
+  const grouped = new Map<string, Array<{ entry: LorebookEntry; score: number; pinned: boolean }>>();
+  for (const item of candidates) {
+    if (item.pinned) continue;
+    const group = sourceString(item.entry, "group")?.trim();
+    if (!group) continue;
+    const bucket = grouped.get(group) ?? [];
+    bucket.push(item);
+    grouped.set(group, bucket);
+  }
+  if (grouped.size === 0) return candidates.map((item) => item.entry);
+
+  const droppedIds = new Set<string>();
+  for (const members of grouped.values()) {
+    if (members.length <= 1) continue;
+    const overrides = members.filter((m) => sourceBoolean(m.entry, "groupOverride", "group_override") === true);
+    const pool = overrides.length > 0 ? overrides : members;
+    const useScoring = pool.some((m) => sourceBoolean(m.entry, "useGroupScoring", "use_group_scoring") === true);
+    const sorted = [...pool].sort((left, right) => {
+      if (useScoring && right.score !== left.score) return right.score - left.score;
+      const weightLeft = sourceNumber(left.entry, "groupWeight", "group_weight") ?? 100;
+      const weightRight = sourceNumber(right.entry, "groupWeight", "group_weight") ?? 100;
+      if (weightRight !== weightLeft) return weightRight - weightLeft;
+      return entryOrder(right.entry) - entryOrder(left.entry);
+    });
+    const winnerId = sorted[0].entry.id;
+    for (const member of members) {
+      if (member.entry.id !== winnerId) droppedIds.add(member.entry.id);
+    }
+  }
+  return candidates
+    .filter((item) => !droppedIds.has(item.entry.id))
+    .map((item) => item.entry);
+}
+
+/**
+ * SillyTavern 1.19.0 World Info 兼容解析器。
  * 该文件只属于 Compatibility Runtime；通用 Prompt 层不解释 sourceMetadata。
  */
 export function resolveSillyTavernWorldInfo(
@@ -214,30 +401,51 @@ export function resolveSillyTavernWorldInfo(
     .sort((left, right) => entryOrder(right.entry) - entryOrder(left.entry) || left.index - right.index)
     .map(({ entry }) => entry);
 
-  const activeEntries: LorebookEntry[] = [];
+  const availableDelayLevels = [...new Set(
+    entries.map(resolveDelayUntilRecursion).filter((level) => level > 0),
+  )].sort((a, b) => a - b);
+  let currentRecursionDelayLevel = availableDelayLevels.shift() ?? 0;
+
+  const activatedCandidates: Array<{ entry: LorebookEntry; score: number; pinned: boolean }> = [];
   const activeIds = new Set<string>();
   const audit = request.audit;
   const scanCache = new Map<number, string>();
   let recursionText = "";
   let pass = 0;
-  let triggered = true;
+  let shouldContinue = true;
   const isRecursiveAllowed = request.recursive !== false;
-  const maxPasses = isRecursiveAllowed ? Math.min(5, Math.max(1, request.maxRecursionDepth ?? 3)) : 1;
+  const maxPasses = isRecursiveAllowed
+    ? Math.min(8, Math.max(1, request.maxRecursionDepth ?? 3) + availableDelayLevels.length)
+    : 1;
   const conditionContext = (request.conditionContext ?? {}) as VariableConditionContext;
+  const substituteKey = (key: string): string =>
+    request.substituteMacros ? request.substituteMacros(key) : key;
 
-  const getScanText = (depth: number): string => {
-    const base = scanCache.get(depth) ?? scanTextFor(request.messages, request.userInput, depth);
+  const getScanText = (entry: LorebookEntry, depth: number): string => {
+    const base = scanCache.get(depth) ?? scanTextFor(
+      request.messages,
+      request.userInput,
+      depth,
+      request.charName,
+      request.userName,
+    );
     scanCache.set(depth, base);
-    return recursionText ? `${base}\n${recursionText}` : base;
+    const withGlobal = appendGlobalScanData(entry, base, request.globalScanData);
+    return recursionText
+      ? (withGlobal ? `${withGlobal}\n${recursionText}` : recursionText)
+      : withGlobal;
   };
 
-  while (triggered && pass < maxPasses) {
-    triggered = false;
+  while (shouldContinue && pass < maxPasses) {
+    shouldContinue = false;
     pass += 1;
+    const isRecursionPass = pass > 1;
     const newEntriesInPass: LorebookEntry[] = [];
 
     for (const entry of entries) {
       if (activeIds.has(entry.id)) continue;
+      if (!passesTriggersFilter(entry, request.generationType)) continue;
+      if (!passesCharacterFilter(entry, request.charName, request.characterTags)) continue;
       if (!evaluateVariableCondition(entry.condition, conditionContext)) continue;
 
       const isSticky = Boolean(timedState.sticky[entry.id] && currentTurn < timedState.sticky[entry.id].end);
@@ -246,42 +454,58 @@ export function resolveSillyTavernWorldInfo(
       // 冷却中且非强制 Sticky 时静默跳过
       if (isCooldown && !isSticky) continue;
 
-      // 递归阶段特定过滤
-      if (pass > 1) {
+      const delayUntil = resolveDelayUntilRecursion(entry);
+      // 对齐 ST world-info.js:4860-4873：
+      // 1. 非递归阶段（pass === 1）必须抑制带 delay_until_recursion 的非 sticky 条目；
+      // 2. 递归阶段需达到对应延迟等级，且 exclude_recursion 禁止被递归触发。
+      if (!isRecursionPass && delayUntil > 0 && !isSticky) continue;
+      if (isRecursionPass && delayUntil > 0 && delayUntil > currentRecursionDelayLevel && !isSticky) continue;
+      if (isRecursionPass) {
         const excludeRecursion = sourceBoolean(entry, "exclude_recursion", "excludeRecursion") ?? entry.excludeRecursion ?? false;
         if (excludeRecursion && !isSticky) continue;
-
-        const delayUntil = sourceNumber(entry, "delay_until_recursion", "delayUntilRecursion") ?? entry.delayUntilRecursion ?? 0;
-        if (delayUntil > pass && !isSticky) continue;
       }
 
+      const decorators = readEntryDecorators(entry);
+      if (decorators.dontActivate) continue;
+
       const isConstant = entry.constant || sourceBoolean(entry, "constant_active") === true;
-      let isTriggered = isConstant || isSticky;
+      let isTriggered = decorators.activate || isConstant || isSticky;
       let matchedKey: string | undefined;
+      let matchScore = 0;
 
       if (!isTriggered) {
         const scanDepth = sourceNumber(entry, "scan_depth", "scanDepth") ?? entry.scanDepth ?? DEFAULT_SCAN_DEPTH;
-        const scanText = getScanText(scanDepth);
-        const match = (key: string) => matchesKey(key, entry, scanText);
-        const primaryMatch = scanDepth > 0 ? readPrimaryKeys(entry).find(match) : undefined;
-        const hasMatch = primaryMatch !== undefined && passesSecondaryKeys(entry, match);
+        const scanText = getScanText(entry, scanDepth);
+        if (scanText) {
+          const match = (rawKey: string) => {
+            const expanded = substituteKey(rawKey).trim();
+            return expanded.length > 0 && matchesKey(expanded, entry, scanText);
+          };
+          const primaryMatch = readPrimaryKeys(entry).find(match);
+          const hasMatch = primaryMatch !== undefined && passesSecondaryKeys(entry, match);
 
-        if (hasMatch) {
-          const delayReq = sourceNumber(entry, "delay") ?? entry.delay ?? 0;
-          // ST 语义：聊天楼层数不足 delay 时抑制该条目，并非「连续命中 N 次」计数。
-          if (delayReq > 0 && request.messages.length < delayReq) continue;
+          if (hasMatch) {
+            const delayReq = sourceNumber(entry, "delay") ?? entry.delay ?? 0;
+            // ST 语义：聊天楼层数不足 delay 时抑制该条目，并非「连续命中 N 次」计数。
+            if (delayReq > 0 && request.messages.length < delayReq) continue;
 
-          const useProbability = sourceBoolean(entry, "useProbability", "use_probability") ?? true;
-          const probability = sourceNumber(entry, "probability") ?? entry.probability ?? 100;
-          if (!useProbability || probability >= 100 || Math.random() * 100 <= probability) {
-            isTriggered = true;
-            matchedKey = primaryMatch;
+            const useProbability = sourceBoolean(entry, "useProbability", "use_probability") ?? true;
+            const probability = sourceNumber(entry, "probability") ?? entry.probability ?? 100;
+            if (!useProbability || probability >= 100 || Math.random() * 100 <= probability) {
+              isTriggered = true;
+              matchedKey = primaryMatch;
+              matchScore = computeGroupScore(entry, match);
+            }
           }
         }
       }
 
       if (isTriggered) {
-        activeEntries.push(entry);
+        activatedCandidates.push({
+          entry,
+          score: matchScore,
+          pinned: decorators.activate || isConstant || isSticky,
+        });
         activeIds.add(entry.id);
         if (audit) {
           recordLorebookHit(audit, {
@@ -304,13 +528,20 @@ export function resolveSillyTavernWorldInfo(
       }
     }
 
-    // 仅当允许递归且本轮产生有效内容条目时，追加进后续轮次扫描缓冲
-    if (isRecursiveAllowed && newEntriesInPass.length > 0 && pass < maxPasses) {
+    if (isRecursiveAllowed && pass < maxPasses) {
+      let appendedRecursion = false;
       for (const entry of newEntriesInPass) {
         if (contributesToRecursion(entry)) {
           recursionText += `\n${entry.content}`;
-          triggered = true;
+          appendedRecursion = true;
         }
+      }
+      if (appendedRecursion) {
+        shouldContinue = true;
+      } else if (recursionText && availableDelayLevels.length > 0) {
+        // 对齐 ST world-info.js:4754-4762：当前递归层无新命中时推进到下一个延迟等级。
+        currentRecursionDelayLevel = availableDelayLevels.shift()!;
+        shouldContinue = true;
       }
     }
   }
@@ -320,6 +551,8 @@ export function resolveSillyTavernWorldInfo(
   if (request.conditionContext?.session) {
     (request.conditionContext.session as Record<string, unknown>).timedWorldInfo = timedState;
   }
+
+  const activeEntries = resolveInclusionGroups(activatedCandidates);
 
   // 预算按 SillyTavern 的 `world_info_budget`（上下文 25%）折算；调用方给出更精确的
   // 上下文窗口时以调用方为准，避免小预算把命中条目整批丢弃。

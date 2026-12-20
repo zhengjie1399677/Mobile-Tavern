@@ -159,7 +159,7 @@ export default function SessionManagerModal() {
   };
 
   const openSession = async (session: ChatSession) => {
-    if (!ensureIdle("session_manager.busy_switch_warning")) return;
+    if (session.id !== activeSession?.id && !ensureIdle("session_manager.busy_switch_warning")) return;
     if (!await setActiveSessionId(session.id)) return;
     setActiveCharId(session.characterId);
     setShowSessionManager(false);

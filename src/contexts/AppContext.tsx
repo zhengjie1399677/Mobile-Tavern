@@ -58,6 +58,7 @@ export type TabType =
   | "community"
   | "chat"
   | "chat-history"
+  | "resources"
   | "workbench"
   | "settings"
   | "global-worldbook"
@@ -116,22 +117,25 @@ appContextRegistry[APP_CONTEXT_REGISTRY_KEY] = AppContext;
 
 const VALID_TABS: readonly TabType[] = [
   "characters",
-  "community",
   "chat",
   "chat-history",
+  "resources",
   "workbench",
   "settings",
   "global-worldbook",
   "playground",
 ];
 
+function resolveInitialTabFromHash(hash: string): TabType {
+  if (hash === "community") return "characters";
+  return VALID_TABS.includes(hash as TabType) ? (hash as TabType) : "characters";
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTab, setActiveTabState] = useState<TabType>(() => {
     if (typeof window !== "undefined") {
       const hash = window.location.hash.replace("#/", "");
-      if (VALID_TABS.includes(hash as TabType)) {
-        return hash as TabType;
-      }
+      return resolveInitialTabFromHash(hash);
     }
     return "characters";
   });
@@ -174,7 +178,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace("#/", "");
-      if (VALID_TABS.includes(hash as TabType)) {
+      if (hash === "community") {
+        commitActiveTab("characters");
+      } else if (VALID_TABS.includes(hash as TabType)) {
         commitActiveTab(hash as TabType);
       }
     };

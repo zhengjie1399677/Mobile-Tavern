@@ -7,8 +7,6 @@ const workspaceRoot = resolve(import.meta.dirname, "../..");
 const interactiveOverlaySources = [
   "src/components/MemoryTableDrawer.tsx",
   "src/components/MemoryFragmentEditor.tsx",
-  "src/components/community/CommunityCardDetail.tsx",
-  "src/tabs/CommunityTab.tsx",
   "src/components/plugins/AgentHostDiagnosticsModal.tsx",
   "src/components/ThemeEditorModal.tsx",
   "src/components/FloatingCharacter.tsx",

@@ -1,3 +1,7 @@
+import React from "react";
+import { Save } from "lucide-react";
+import { Button } from "@/src/components/ui/button";
+import { SegmentedTabs } from "@/src/components/ui/segmented-tabs";
 import { useUnifiedApp } from "../../UnifiedAppContext";
 import { usePresetFormState } from "./usePresetFormState";
 import PresetSelectorSection from "./PresetSelectorSection";
@@ -13,6 +17,14 @@ import { CompatibilityPromptOptions } from "./CompatibilityPromptOptions";
  */
 export type PresetFormSection = "preset" | "samplers" | "prompts" | "compat" | "regex";
 
+const SECTION_LABELS: Readonly<Record<PresetFormSection, string>> = {
+  preset: "预设",
+  samplers: "采样",
+  prompts: "提示词",
+  compat: "兼容",
+  regex: "正则",
+};
+
 interface PresetFormProps {
   sections?: PresetFormSection[];
 }
@@ -20,11 +32,19 @@ interface PresetFormProps {
 export default function PresetForm({
   sections = ["preset", "samplers", "prompts", "compat", "regex"],
 }: PresetFormProps) {
-  const showPreset = sections.includes("preset");
-  const showSamplers = sections.includes("samplers");
-  const showPrompts = sections.includes("prompts");
-  const showCompat = sections.includes("compat");
-  const showRegex = sections.includes("regex");
+  const useTabs = sections.length > 2;
+  const [activeSection, setActiveSection] = React.useState<PresetFormSection>(
+    () => sections[0] ?? "preset",
+  );
+  const currentSection = sections.includes(activeSection)
+    ? activeSection
+    : (sections[0] ?? "preset");
+
+  const showPreset = sections.includes("preset") && (!useTabs || currentSection === "preset");
+  const showSamplers = sections.includes("samplers") && (!useTabs || currentSection === "samplers");
+  const showPrompts = sections.includes("prompts") && (!useTabs || currentSection === "prompts");
+  const showCompat = sections.includes("compat") && (!useTabs || currentSection === "compat");
+  const showRegex = sections.includes("regex") && (!useTabs || currentSection === "regex");
 
   const {
     settings,
@@ -111,6 +131,43 @@ export default function PresetForm({
 
   return (
     <div className="space-y-2.5">
+      {isActivePresetDirty && activeBundleId && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2"
+        >
+          <span className="ui-status-chip ui-status-chip-warn shrink-0">未保存修改</span>
+          <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+            当前预设参数或提示词有未保存变更
+          </span>
+          <Button
+            type="button"
+            size="xs"
+            onClick={() => void handleSaveCurrentPresetBundle()}
+            className="shrink-0"
+          >
+            <Save className="size-3" aria-hidden="true" />
+            保存
+          </Button>
+        </div>
+      )}
+
+      {useTabs && (
+        <SegmentedTabs
+          ariaLabel="预设配置分区"
+          value={currentSection}
+          onChange={(next) => {
+            if (sections.includes(next as PresetFormSection)) {
+              setActiveSection(next as PresetFormSection);
+            }
+          }}
+          items={sections.map((section) => ({
+            id: section,
+            label: SECTION_LABELS[section],
+          }))}
+        />
+      )}
+
       {/* 1. 预设选择与管理 */}
       {showPreset && (
         <PresetSelectorSection
@@ -131,7 +188,7 @@ export default function PresetForm({
         <SamplersSection
           settings={settings}
           updateSettings={updateSettings}
-          isSamplersFolded={isSamplersFolded}
+          isSamplersFolded={useTabs ? false : isSamplersFolded}
           handleToggleSamplersFold={handleToggleSamplersFold}
         />
       )}
@@ -146,7 +203,7 @@ export default function PresetForm({
           handleAddNewCustomPrompt={handleAddNewCustomPrompt}
           handleDeleteCustomPrompt={handleDeleteCustomPrompt}
           handleDeleteBuiltinPrompt={deleteBuiltinPrompt}
-          isPromptsFolded={isPromptsFolded}
+          isPromptsFolded={useTabs ? false : isPromptsFolded}
           handleTogglePromptsFold={handleTogglePromptsFold}
           coreStatusText={coreStatusText}
           activeCustomPrompts={activeCustomPrompts}
@@ -171,7 +228,7 @@ export default function PresetForm({
         <RegexManagementSection
           settings={settings}
           activeCharacter={activeCharacter}
-          isRegexFolded={isRegexFolded}
+          isRegexFolded={useTabs ? false : isRegexFolded}
           handleToggleRegexFold={handleToggleRegexFold}
           activeGlobalRegex={activeGlobalRegex}
           activePresetRegex={activePresetRegex}

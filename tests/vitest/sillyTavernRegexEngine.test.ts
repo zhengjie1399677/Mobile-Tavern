@@ -87,6 +87,46 @@ describe("SillyTavern Regex Engine", () => {
       { charName: "Alice" },
     );
     expect(noneResult).toBe("Matched Literal");
+
+    // 4. 未指定 substituteRegex（undefined）时对齐 ST 默认行为：不替换宏
+    const defaultResult = runRegexScript(
+      {
+        findRegex: "/greeting {{char}}/i",
+        replaceString: "Matched Default Literal",
+      },
+      "greeting {{char}}",
+      { charName: "Alice" },
+    );
+    expect(defaultResult).toBe("Matched Default Literal");
+
+    // 5. 自定义扩展宏替换器回调
+    const customMacroResult = runRegexScript(
+      {
+        findRegex: "/hello {{custom}}/i",
+        replaceString: "hi {{custom}}!",
+        substituteRegex: SubstituteFindRegex.RAW,
+      },
+      "hello World",
+      {
+        replaceMacros: (text) => text.replace(/\{\{custom\}\}/gi, "World"),
+      },
+    );
+    expect(customMacroResult).toBe("hi World!");
+  });
+
+  it("minDepth = -1 按 ST 语义正常生效", () => {
+    const scripts = [
+      {
+        scriptName: "draft-depth",
+        findRegex: "/FLAG/g",
+        replaceString: "OK",
+        minDepth: -1,
+        maxDepth: 1,
+      },
+    ];
+    expect(applySillyTavernRegexEngine("FLAG", scripts, { depth: -1 })).toBe("OK");
+    expect(applySillyTavernRegexEngine("FLAG", scripts, { depth: 0 })).toBe("OK");
+    expect(applySillyTavernRegexEngine("FLAG", scripts, { depth: 2 })).toBe("FLAG");
   });
 
   it("支持 {{match}}, 数字捕获组 $1 与命名捕获组 $<name>", () => {
@@ -239,6 +279,40 @@ describe("SillyTavern Regex Engine", () => {
     expect(
       applySillyTavernRegexEngine("FLAG", scripts, { placement: RegexPlacement.REASONING }),
     ).toBe("THINK");
+  });
+
+  it("markdownOnly 与 promptOnly 同为 true 时在 display 与 prompt 两端均生效，store 模式仍跳过", () => {
+    const bothTrue = [
+      {
+        scriptName: "strip-think",
+        findRegex: "/<think>[\\s\\S]*?<\\/think>/g",
+        replaceString: "",
+        markdownOnly: true,
+        promptOnly: true,
+      },
+    ];
+    expect(
+      applySillyTavernRegexEngine("<think>secret</think>body", bothTrue, { mode: "display" }),
+    ).toBe("body");
+    expect(
+      applySillyTavernRegexEngine("<think>secret</think>body", bothTrue, { mode: "prompt" }),
+    ).toBe("body");
+    expect(
+      applySillyTavernRegexEngine("<think>secret</think>body", bothTrue, { mode: "store" }),
+    ).toBe("<think>secret</think>body");
+
+    const mdOnly = [{ ...bothTrue[0], promptOnly: false }];
+    expect(applySillyTavernRegexEngine("<think>s</think>b", mdOnly, { mode: "display" })).toBe("b");
+    expect(applySillyTavernRegexEngine("<think>s</think>b", mdOnly, { mode: "prompt" })).toBe("<think>s</think>b");
+
+    const promptOnly = [{ ...bothTrue[0], markdownOnly: false }];
+    expect(applySillyTavernRegexEngine("<think>s</think>b", promptOnly, { mode: "display" })).toBe("<think>s</think>b");
+    expect(applySillyTavernRegexEngine("<think>s</think>b", promptOnly, { mode: "prompt" })).toBe("b");
+
+    const bothFalse = [{ ...bothTrue[0], markdownOnly: false, promptOnly: false }];
+    expect(applySillyTavernRegexEngine("<think>s</think>b", bothFalse, { mode: "display" })).toBe("b");
+    expect(applySillyTavernRegexEngine("<think>s</think>b", bothFalse, { mode: "prompt" })).toBe("b");
+    expect(applySillyTavernRegexEngine("<think>s</think>b", bothFalse, { mode: "store" })).toBe("b");
   });
 
   it("applySillyTavernRegexEngine 在 AbortSignal 触发时抛出 AbortError", () => {

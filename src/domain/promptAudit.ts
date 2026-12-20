@@ -50,6 +50,8 @@ export interface PromptAuditSnapshot {
   };
   prompt: {
     sections: PromptAuditSection[];
+    /** 因上下文预算被编译器裁剪掉的分区 ID（仅在非空时透出）。 */
+    droppedSectionIds?: string[];
     systemChars: number;
     historyChars: number;
     userInputChars: number;
@@ -66,6 +68,8 @@ export interface BuildPromptAuditSnapshotInput {
   /** 角色专属世界书的条目 id 集合，用于区分注入来源。 */
   characterEntryIds: ReadonlySet<string>;
   sections: readonly PromptAuditSection[];
+  /** 因上下文预算被编译器裁剪掉的分区 ID。 */
+  droppedSectionIds?: readonly string[];
   systemChars: number;
   historyChars: number;
   userInputChars: number;
@@ -150,6 +154,9 @@ export function buildPromptAuditSnapshot(input: BuildPromptAuditSnapshotInput): 
         ...section,
         content: truncatePromptAuditText(section.content),
       })),
+      ...(input.droppedSectionIds && input.droppedSectionIds.length > 0
+        ? { droppedSectionIds: [...input.droppedSectionIds] }
+        : {}),
       systemChars: input.systemChars,
       historyChars: input.historyChars,
       userInputChars: input.userInputChars,

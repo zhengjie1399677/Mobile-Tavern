@@ -96,6 +96,7 @@ export default function PromptsConfigSection({
 }: PromptsConfigSectionProps) {
   const { t } = useTranslation();
   const [searchKeyword, setSearchKeyword] = useState("");
+  const [showEnabledOnly, setShowEnabledOnly] = useState(false);
   const [showTemplatesPanel, setShowTemplatesPanel] = useState(false);
   // 展开态受控：搜索过滤需要知道哪些条目是打开的，避免改名到不匹配关键字时卡片当场消失。
   const [openPromptIds, setOpenPromptIds] = useState<string[]>([]);
@@ -202,19 +203,20 @@ export default function PromptsConfigSection({
   const activeCount = useMemo(() => unifiedPrompts.filter((p) => p.enabled).length, [unifiedPrompts]);
   const inactiveCount = unifiedPrompts.length - activeCount;
 
-  // 根据搜索关键字筛选显示列表（平铺展示所有模组，关闭条目就地展示不隐藏）
+  // 根据搜索关键字与「仅已启用」开关筛选显示列表
   const displayedPrompts = useMemo(() => {
     const trimmed = searchKeyword.trim().toLowerCase();
-    if (!trimmed) return unifiedPrompts;
-    // 展开中的条目必须留在列表里：否则把它改名到不匹配当前关键字时，
-    // 卡片会当场从列表消失、输入框被卸载，用户没法把名字改完。
-    return unifiedPrompts.filter(
-      (p) =>
-        openPromptIds.includes(p.id) ||
+    return unifiedPrompts.filter((p) => {
+      // 展开中的条目必须留在列表里：否则改名或开关时卡片当场从列表消失。
+      if (openPromptIds.includes(p.id)) return true;
+      if (showEnabledOnly && !p.enabled) return false;
+      if (!trimmed) return true;
+      return (
         p.name.toLowerCase().includes(trimmed) ||
         p.content.toLowerCase().includes(trimmed)
-    );
-  }, [unifiedPrompts, searchKeyword, openPromptIds]);
+      );
+    });
+  }, [unifiedPrompts, searchKeyword, showEnabledOnly, openPromptIds]);
 
   const handleToggle = (item: UnifiedPromptItem, enabled: boolean) => {
     if (item.type === "main") {
@@ -324,14 +326,14 @@ export default function PromptsConfigSection({
   };
 
   return (
-    <Card className={cn("glass-panel shadow-sm transition-all duration-300 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-xs overflow-hidden", isPromptsFolded ? "gap-0" : "")}>
+    <Card className={cn("shadow-sm transition-all duration-300 rounded-2xl border border-border/60 bg-card overflow-hidden", isPromptsFolded ? "gap-0" : "")}>
       <CardHeader
         className={cn("cursor-pointer hover:bg-muted/20 transition select-none py-2.5 px-3.5", isPromptsFolded ? "border-b-0" : "border-b border-border/30")}
         onClick={handleTogglePromptsFold}
       >
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex items-center justify-center w-7.5 h-7.5 rounded-xl bg-violet-500/10 text-violet-400 border border-violet-500/20 shrink-0">
+            <span className="flex items-center justify-center w-7.5 h-7.5 rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
               <Brain className="w-4 h-4" />
             </span>
             <div className="flex flex-col items-start min-w-0">
@@ -339,7 +341,7 @@ export default function PromptsConfigSection({
                 {t("prompts.title")}
               </span>
               {!isPromptsFolded && (
-                <span className="text-[10px] text-muted-foreground/75 font-normal truncate max-w-[150px] sm:max-w-none">
+                <span className="text-[11px] text-muted-foreground font-normal truncate max-w-[160px] sm:max-w-none">
                   {t("prompts.subtitle")}
                 </span>
               )}
@@ -347,7 +349,7 @@ export default function PromptsConfigSection({
           </div>
           <div className="flex items-center gap-2 shrink-0 overflow-hidden">
             {isPromptsFolded && (
-              <span className="text-[10px] text-muted-foreground/80 font-mono bg-muted/40 px-1.5 py-0.5 rounded border border-border/30 truncate max-w-[160px] sm:max-w-none">
+              <span className="ui-status-chip font-mono truncate max-w-[160px] sm:max-w-none">
                 {t("prompts.folded_summary", { active: activeCount, inactive: inactiveCount, total: unifiedPrompts.length })}
               </span>
             )}
@@ -367,8 +369,8 @@ export default function PromptsConfigSection({
             <div className="flex justify-between items-center flex-wrap gap-2">
               {/* 统计状态指示 */}
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/50 border border-border/40 text-[11px] font-mono">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span className="ui-status-chip ui-status-chip-ok inline-flex items-center gap-1 font-mono">
+                  <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
                   {t("prompts.active_count", { count: activeCount })}
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/30 border border-border/30 text-[11px] font-mono text-muted-foreground/75">
@@ -388,7 +390,7 @@ export default function PromptsConfigSection({
                       type="button"
                       onClick={handleBatchDeletePrompts}
                       disabled={selectedPromptIds.length === 0}
-                      className="text-xs font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-1 rounded border border-rose-500/20 flex items-center gap-1 transition disabled:opacity-50 disabled:cursor-not-allowed tap-scale"
+                      className="text-xs font-bold text-destructive bg-destructive/10 hover:bg-destructive/15 px-2 py-1 rounded border border-destructive/25 flex items-center gap-1 transition disabled:opacity-50 disabled:cursor-not-allowed tap-scale"
                     >
                       <Trash2 className="w-3.5 h-3.5" /> {t("prompts.confirm_delete")} ({selectedPromptIds.length})
                     </button>
@@ -420,11 +422,11 @@ export default function PromptsConfigSection({
                       className={cn(
                         "text-xs font-bold px-2 py-1 rounded border flex items-center gap-1 transition tap-scale",
                         showTemplatesPanel
-                          ? "text-amber-400 bg-amber-500/15 border-amber-500/30"
+                          ? "text-primary bg-primary/15 border-primary/30"
                           : "text-muted-foreground hover:text-foreground bg-muted/40 hover:bg-muted/70 border-border/50"
                       )}
                     >
-                      <Sparkles className="w-3 h-3 text-amber-400" />
+                      <Sparkles className="w-3 h-3 text-primary" />
                       <span>{t("prompts.templates_button")}</span>
                     </button>
                     <button
@@ -441,16 +443,16 @@ export default function PromptsConfigSection({
 
             {/* 常用模板折叠面板 */}
             {showTemplatesPanel && (
-              <div className="p-2.5 rounded-xl border border-amber-500/25 bg-amber-500/5 backdrop-blur-xs space-y-2 animate-in fade-in-50 duration-200">
+              <div className="p-2.5 rounded-xl border border-primary/25 bg-primary/5 space-y-2 animate-in fade-in-50 duration-200">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-foreground flex items-center gap-1 text-[11.5px]">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
                     {t("prompts.templates_title")}
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowTemplatesPanel(false)}
-                    className="text-[10px] text-muted-foreground hover:text-foreground p-0.5 rounded"
+                    className="text-[11px] text-muted-foreground hover:text-foreground p-0.5 rounded"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -459,21 +461,21 @@ export default function PromptsConfigSection({
                   {RECOMMENDED_PROMPT_TEMPLATES.map((tpl) => (
                     <div
                       key={tpl.name}
-                      className="flex flex-col justify-between p-2 rounded-lg border border-border/60 bg-card/80 hover:border-amber-500/40 transition gap-1.5"
+                      className="flex flex-col justify-between p-2 rounded-lg border border-border/60 bg-card hover:border-primary/40 transition gap-1.5"
                     >
                       <div className="space-y-0.5">
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-xs font-semibold text-foreground truncate">{tpl.name}</span>
-                          <span className="text-[9px] px-1.5 py-0.2 rounded-full font-mono bg-amber-500/15 text-amber-400 border border-amber-500/20 shrink-0">
+                          <span className="ui-status-chip ui-status-chip-info font-mono shrink-0">
                             {tpl.badge}
                           </span>
                         </div>
-                        <p className="text-[10px] text-muted-foreground/80 line-clamp-1">{tpl.description}</p>
+                        <p className="text-[11px] text-muted-foreground line-clamp-1">{tpl.description}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleAddTemplate(tpl)}
-                        className="text-[10.5px] font-semibold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/20 flex items-center justify-center gap-1 transition active:scale-95 self-end"
+                        className="text-[11px] font-semibold text-primary hover:bg-primary/15 bg-primary/10 px-2 py-0.5 rounded border border-primary/20 flex items-center justify-center gap-1 transition active:scale-95 self-end"
                       >
                         <Plus className="w-3 h-3" /> {t("prompts.templates_add")}
                       </button>
@@ -483,24 +485,39 @@ export default function PromptsConfigSection({
               </div>
             )}
 
-            {/* 实时搜索框 */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60 pointer-events-none" />
-              <Input
-                value={searchKeyword}
-                onChange={(e) => setSearchKeyword(e.target.value)}
-                placeholder={t("prompts.search_placeholder")}
-                className="h-8 pl-8 pr-7 text-xs bg-muted/30 border-border/60 focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg placeholder:text-muted-foreground/50"
-              />
-              {searchKeyword && (
-                <button
-                  type="button"
-                  onClick={() => setSearchKeyword("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-foreground p-0.5 rounded-full"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+            {/* 实时搜索框 + 仅已启用筛选 */}
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60 pointer-events-none" />
+                <Input
+                  value={searchKeyword}
+                  onChange={(e) => setSearchKeyword(e.target.value)}
+                  placeholder={t("prompts.search_placeholder")}
+                  className="h-8 pl-8 pr-7 text-xs bg-muted/30 border-border/60 focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg placeholder:text-muted-foreground/50"
+                />
+                {searchKeyword && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchKeyword("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-foreground p-0.5 rounded-full"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-pressed={showEnabledOnly}
+                onClick={() => setShowEnabledOnly((prev) => !prev)}
+                className={cn(
+                  "h-8 shrink-0 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors",
+                  showEnabledOnly
+                    ? "border-primary/40 bg-primary/12 text-primary"
+                    : "border-border/60 bg-muted/30 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                仅已启用
+              </button>
             </div>
           </div>
 
@@ -510,7 +527,7 @@ export default function PromptsConfigSection({
               {t("prompts.list_summary", { shown: displayedPrompts.length, total: unifiedPrompts.length })}
             </span>
             {searchKeyword.trim() && (
-              <span className="text-[10px] text-primary font-mono">
+              <span className="text-[11px] text-primary font-mono">
                 {t("prompts.search_match", { keyword: searchKeyword.trim() })}
               </span>
             )}
@@ -542,11 +559,11 @@ export default function PromptsConfigSection({
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-foreground">{tpl.name}</span>
-                        <span className="text-[9px] px-1.5 py-0.2 rounded-full font-mono bg-primary/10 text-primary border border-primary/20">
+                        <span className="ui-status-chip ui-status-chip-info font-mono">
                           {tpl.badge}
                         </span>
                       </div>
-                      <p className="text-[10.5px] text-muted-foreground/80 line-clamp-2">{tpl.description}</p>
+                      <p className="text-[11px] text-muted-foreground line-clamp-2">{tpl.description}</p>
                     </button>
                   ))}
                 </div>
@@ -593,12 +610,12 @@ export default function PromptsConfigSection({
                         {/* 角色类型徽章 */}
                         <span
                           className={cn(
-                            "px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase shrink-0 border",
+                            "ui-status-chip font-mono uppercase shrink-0",
                             p.role === "system"
-                              ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                              ? "ui-status-chip-info"
                               : p.role === "user"
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                                : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                ? "ui-status-chip-ok"
+                                : "ui-status-chip-warn"
                           )}
                         >
                           {p.role}
@@ -615,7 +632,7 @@ export default function PromptsConfigSection({
                         </span>
 
                         {/* 字数指示 */}
-                        <span className="text-[10px] text-muted-foreground/60 font-mono shrink-0 hidden sm:inline-block">
+                        <span className="text-[11px] text-muted-foreground/75 font-mono shrink-0 hidden sm:inline-block">
                           {contentLength > 0 ? t("prompts.char_count", { count: contentLength }) : t("prompts.char_empty")}
                         </span>
                       </div>
@@ -651,7 +668,7 @@ export default function PromptsConfigSection({
                             placeholder={t("prompts.name_placeholder")}
                           />
 
-                          <div className="flex rounded-md bg-muted/60 p-0.5 border border-border/50 text-[10px] font-bold shrink-0">
+                          <div className="flex rounded-md bg-muted/60 p-0.5 border border-border/50 text-[11px] font-bold shrink-0">
                             {(["system", "user", "assistant"] as const).map((r) => (
                               <button
                                 key={r}
@@ -679,7 +696,7 @@ export default function PromptsConfigSection({
                         />
 
                         {/* 底部信息辅助 */}
-                        <div className="flex items-center justify-between text-[10px] text-muted-foreground/60 px-0.5 font-mono">
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground/75 px-0.5 font-mono">
                           <span>
                             {p.type === "main"
                               ? t("prompts.type_main")

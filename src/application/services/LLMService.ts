@@ -10,6 +10,7 @@ import { Logger } from "../../utils/logger";
 import { CLOUD_ENDPOINTS } from "../../utils/cloudEndpoints";
 import { FALLBACK_MODEL } from "../../utils/apiClient";
 import { TrialKeyFetchError } from "../../utils/resolveApiCredentials";
+import { recordLlmRequestDiagnostic } from "../diagnostics/llmDiagnosticsStore";
 
 import { getErrorMessage } from "../../utils/errorUtils";
 const logger = Logger.create("LLMService");
@@ -382,6 +383,9 @@ export class LLMService implements ILLMService {
 
       if (endpoint === "/api/proxy/openai") {
         let openAiRes: Response | null = null;
+        const requestStartedAt = Date.now();
+        let retryCount = 0;
+        const strippedFields: string[] = [];
         for (let attempt = 0; attempt < 3; attempt += 1) {
           openAiRes = await fetchFn(`${targetBase}${chatRoute}`, {
             method: "POST",
@@ -403,13 +407,25 @@ export class LLMService implements ILLMService {
           const nextBody = removeUnsupportedRequestFields(cleanedReqBody, unsupported.requestFields);
           if (JSON.stringify(nextBody) === JSON.stringify(cleanedReqBody)) break;
           cleanedReqBody = nextBody;
+          retryCount = attempt + 1;
+          strippedFields.push(...unsupported.requestFields);
           log.warn("Auto-healing: removed unsupported provider parameters", {
             fields: unsupported.requestFields,
             modelId,
-            attempt: attempt + 1,
+            attempt: retryCount,
           });
         }
         if (!openAiRes) throw new Error("LLM_REQUEST_NOT_SENT");
+        recordLlmRequestDiagnostic({
+          model: modelId || "unknown",
+          stream: cleanedReqBody.stream === true,
+          ok: openAiRes.ok,
+          status: openAiRes.status,
+          durationMs: Math.max(0, Date.now() - requestStartedAt),
+          retryCount,
+          strippedFields: [...new Set(strippedFields)],
+          timestamp: Date.now(),
+        });
 
         // P1-9: 对非流式响应做字段白名单清洗，剥离中转站注入的非标字段
         // （如 extra_data / debug_info / prompt_hash），

@@ -256,7 +256,7 @@ export const McpPanelContent: React.FC<McpPanelContentProps> = ({
           </span>
           <div className="min-w-0">
             <p className="truncate text-xs font-bold text-foreground">外部能力（MCP）</p>
-            <p className="truncate text-[10px] text-muted-foreground">
+            <p className="truncate text-[11px] text-muted-foreground">
               {loading ? "读取中…" : `${rows.filter((row) => row.enabled).length}/${rows.length} 已启用 · 点工具直接调用`}
             </p>
           </div>
@@ -313,8 +313,8 @@ export const McpPanelContent: React.FC<McpPanelContentProps> = ({
                           !row.enabled
                             ? "bg-muted-foreground/40"
                             : row.connected
-                              ? "bg-emerald-400"
-                              : "bg-amber-400"
+                              ? "bg-primary"
+                              : "bg-muted-foreground"
                         }`}
                       />
                       <span className="min-w-0 flex-1">
@@ -344,7 +344,7 @@ export const McpPanelContent: React.FC<McpPanelContentProps> = ({
                   {expanded && row.enabled && (
                     <div className="space-y-1 border-t border-border/40 bg-black/15 px-2 py-1.5">
                       {row.tools.length === 0 ? (
-                        <p className="px-1 py-1 text-[10px] text-muted-foreground">
+                        <p className="px-1 py-1 text-[11px] text-muted-foreground">
                           {row.connected ? "该来源未暴露工具" : "尚未连通，稍后重试或到工作台查看诊断"}
                         </p>
                       ) : row.tools.map((tool) => {
@@ -379,7 +379,7 @@ export const McpPanelContent: React.FC<McpPanelContentProps> = ({
                         type="button"
                         aria-label={`收起 ${row.name}`}
                         onClick={() => setExpandedId(null)}
-                        className="flex w-full items-center justify-center gap-1 rounded-lg py-1 text-[10px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                        className="flex w-full items-center justify-center gap-1 rounded-lg py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
                       >
                         <ChevronDown className="size-3 rotate-180" />
                         收起
@@ -396,7 +396,7 @@ export const McpPanelContent: React.FC<McpPanelContentProps> = ({
       {selected && (
         <div className="space-y-2 border-t border-border/60 bg-card/60 px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-[10px] font-semibold text-primary">
+            <p className="truncate text-[11px] font-semibold text-primary">
               {selected.sourceName} / {selected.tool.localName}
             </p>
             <button
@@ -410,28 +410,28 @@ export const McpPanelContent: React.FC<McpPanelContentProps> = ({
             </button>
           </div>
           {selectedFields.length === 0 ? (
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground">
               该工具不需要参数，可直接调用。
             </p>
           ) : (
             <div className="max-h-44 space-y-1.5 overflow-y-auto overscroll-contain pr-0.5">
               {selectedFields.map((field) => (
                 <label key={field.key} className="block space-y-1">
-                  <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                     <span className="font-mono text-foreground">{field.key}</span>
-                    {field.required && <span className="text-rose-400">*</span>}
+                    {field.required && <span className="text-destructive">*</span>}
                     {field.primary && (
-                      <span className="rounded bg-primary/12 px-1 text-[9px] text-primary">
+                      <span className="ui-status-chip ui-status-chip-info">
                         草稿自动带入
                       </span>
                     )}
                     {field.type !== "string" && (
-                      <span className="rounded bg-muted px-1 text-[9px]">{field.type}</span>
+                      <span className="ui-status-chip">{field.type}</span>
                     )}
                   </span>
                   {field.type === "boolean" ? (
                     <span className="flex items-center justify-between rounded-lg border border-border/70 bg-background/80 px-2 py-1">
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-[11px] text-muted-foreground">
                         {field.description || "布尔开关"}
                       </span>
                       <Switch
@@ -473,21 +473,21 @@ export const McpPanelContent: React.FC<McpPanelContentProps> = ({
             </div>
           )}
           {formError && (
-            <p className="text-[10px] font-medium text-rose-400">{formError}</p>
+            <p className="text-[11px] font-medium text-destructive">{formError}</p>
           )}
           {callResult ? (
             <div className="space-y-1.5">
               <div
                 className={`rounded-lg border px-2 py-1.5 ${
                   callResult.isError
-                    ? "border-rose-500/30 bg-rose-500/10"
-                    : "border-emerald-500/25 bg-emerald-500/8"
+                    ? "border-destructive/30 bg-destructive/10"
+                    : "border-primary/25 bg-primary/8"
                 }`}
               >
-                <p className={`text-[10px] font-semibold ${callResult.isError ? "text-rose-300" : "text-emerald-300"}`}>
+                <p className={`text-[11px] font-semibold ${callResult.isError ? "text-destructive" : "text-primary"}`}>
                   {callResult.isError ? "调用失败" : `调用成功 · 耗时 ${callResult.durationMs}ms`}
                 </p>
-                <pre className="mt-1 max-h-28 overflow-y-auto overscroll-contain whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-foreground/90">
+                <pre className="mt-1 max-h-28 overflow-y-auto overscroll-contain whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-foreground/90">
                   {callResult.data.slice(0, EXTERNAL_TOOL_RESULT_PREVIEW_MAX_CHARS)}
                 </pre>
               </div>
@@ -557,7 +557,7 @@ export const McpPanelContent: React.FC<McpPanelContentProps> = ({
             onRequestClose();
             onOpenWorkbench();
           }}
-          className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Power className="size-3" />
           工作台管理

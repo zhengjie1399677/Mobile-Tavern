@@ -85,6 +85,12 @@ export function useSessionManager(p: SessionManagerParams) {
     // 角色卡排序按"点击时间"（用户定稿 2026-10-22）：进入角色即记一次。
     markCharacterOpened(charId);
     if (p.isSending || p.isSendingRef.current) {
+      // 若用户点击的正是当前正在生成的角色卡，直接回到聊天页查看进度或停止生成，避免死锁在门外。
+      if (charId === p.activeCharId) {
+        p.setActiveTab("chat");
+        p.setChatSubTab("dialogue");
+        return;
+      }
       await p.showCustomAlert("当前有正在生成的对话，请等待生成完毕或手动停止生成后再切换角色卡。");
       return;
     }

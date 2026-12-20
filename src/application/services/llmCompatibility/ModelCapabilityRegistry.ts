@@ -465,6 +465,37 @@ export class ModelCapabilityRegistry {
   }
 
   /**
+   * 仅当未指定 baseUrl 或匹配知名标准服务商且命中已知模型能力表时返回能力拷贝，
+   * 未知模型或第三方中转站返回 null。
+   */
+  private static matchKnownCapabilities(modelId: string, baseUrl?: string): ModelCapabilities | null {
+    const isStandard = !baseUrl || this.isStandardProvider(baseUrl);
+    if (!isStandard) return null;
+
+    // 剥离厂商前缀（例如 "anthropic/claude-3-5-sonnet" -> "claude-3-5-sonnet", "deepseek-ai/DeepSeek-V3" -> "deepseek-v3"）
+    const rawModelName = modelId.includes('/') ? modelId.split('/').pop()! : modelId;
+    const lowerId = rawModelName.toLowerCase();
+
+    for (const [prefix, knownCaps] of Object.entries(KNOWN_MODEL_CAPABILITIES)) {
+      if (lowerId.startsWith(prefix)) {
+        return { ...knownCaps };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 仅当命中标准服务商的已知模型能力表时返回上下文窗口，未命中则返回 undefined。
+   * 供预算计算等需要区分“已知窗口”和“默认兜底 200K”的调用方使用。
+   */
+  static getKnownContextWindow(modelId: string, baseUrl?: string): number | undefined {
+    const known = this.matchKnownCapabilities(modelId, baseUrl);
+    return typeof known?.contextWindow === "number" && Number.isFinite(known.contextWindow) && known.contextWindow > 0
+      ? known.contextWindow
+      : undefined;
+  }
+
+  /**
    * 获取模型能力。
    * 先解析官方/保守能力表，再叠加运行时确认的“不支持”结果。
    */
@@ -473,22 +504,7 @@ export class ModelCapabilityRegistry {
 
     // 只有当未指定 baseUrl（默认调试）或匹配知名标准服务商时，才尝试匹配特定模型能力表
     //    对于任意第三方中转站，默认走最保守降级模式
-    const isStandard = !baseUrl || this.isStandardProvider(baseUrl);
-
-    let caps: ModelCapabilities | null = null;
-
-    if (isStandard) {
-      // 剥离厂商前缀（例如 "anthropic/claude-3-5-sonnet" -> "claude-3-5-sonnet", "deepseek-ai/DeepSeek-V3" -> "deepseek-v3"）
-      const rawModelName = modelId.includes('/') ? modelId.split('/').pop()! : modelId;
-      const lowerId = rawModelName.toLowerCase();
-
-      for (const [prefix, knownCaps] of Object.entries(KNOWN_MODEL_CAPABILITIES)) {
-        if (lowerId.startsWith(prefix)) {
-          caps = { ...knownCaps };
-          break;
-        }
-      }
-    }
+    let caps: ModelCapabilities | null = this.matchKnownCapabilities(modelId, baseUrl);
 
     if (!caps) {
       caps = { ...DEFAULT_CAPABILITIES };

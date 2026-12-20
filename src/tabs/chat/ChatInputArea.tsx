@@ -43,6 +43,7 @@ import {
 } from "./composer-panels/quickActionTypes";
 import { useChatVoiceInput } from "./useChatVoiceInput";
 import { VoiceDraftHint } from "./voice-composer/VoiceDraftHint";
+import { subscribeIsolatedComposerDraft } from "../../compatibility/sillytavern/isolatedBridgeHost";
 import { VoiceHoldButton } from "./voice-composer/VoiceHoldButton";
 import { VoiceHoldOverlay } from "./voice-composer/VoiceHoldOverlay";
 import { VoiceModeToggle } from "./voice-composer/VoiceModeToggle";
@@ -199,6 +200,17 @@ const ChatInputArea = ({
   React.useEffect(() => {
     localInputRef.current = localInput;
   }, [localInput]);
+
+  // 隔离 iframe 安全桥接：只接受「填入输入框草稿」意图，绝不自动发送。
+  React.useEffect(() => {
+    return subscribeIsolatedComposerDraft(({ text, append }) => {
+      const next = append && localInputRef.current
+        ? `${localInputRef.current}${text}`
+        : text;
+      setLocalInput(next);
+      setUserInputMessage(next);
+    });
+  }, [setUserInputMessage]);
 
   const pendingAttachmentsRef = React.useRef(pendingAttachments);
   React.useEffect(() => {

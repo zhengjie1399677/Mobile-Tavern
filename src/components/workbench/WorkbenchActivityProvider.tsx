@@ -18,58 +18,22 @@ import { Logger } from "../../utils/logger";
 
 const logger = Logger.create("WorkbenchActivityProvider");
 
-/** 心相记录沿用旧键：升级不得丢失用户已定锚的历史。 */
-const MOOD_STORAGE_KEY = "mobile_tavern_workbench_moods_v1";
-/** 会话状态变化（流式渲染期间每 ~60ms 一次）合并到一次刷新，避免每拍重算全量图表。 */
+/** 会话状态变化（流式渲染期间每 ~60ms 一次）合并到一次刷新，避免每拍重算全量指标。 */
 const ACTIVITY_REFRESH_DEBOUNCE_MS = 600;
-/** 心相落盘防抖：拖动期间只更新内存状态，停止拖动后才做一次 localStorage 写入。 */
-const MOOD_PERSIST_DEBOUNCE_MS = 500;
-
-export interface MoodPoint {
-  /** -1（负向）.. 1（正向） */
-  x: number;
-  /** -1（低能）.. 1（高能） */
-  y: number;
-  updatedAt: number;
-}
 
 export interface WorkbenchActivityContextValue {
   activity: WorkbenchActivitySnapshot;
-  /** 当前本地日键：日历高亮与心相写回日期的唯一来源。 */
   todayKey: string;
-  dailyMoods: Map<string, MoodPoint>;
-  saveMood: (point: { x: number; y: number }, dateKey?: string) => void;
-}
-
-function readStoredMoods(): Record<string, MoodPoint> {
-  try {
-    const raw = localStorage.getItem(MOOD_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, MoodPoint>) : {};
-  } catch {
-    return {};
-  }
-}
-
-function persistMoods(records: Record<string, MoodPoint>): void {
-  try {
-    localStorage.setItem(MOOD_STORAGE_KEY, JSON.stringify(records));
-  } catch {
-    // localStorage 不可用（隐私模式/配额）时静默降级：心相记录只是界面偏好。
-  }
 }
 
 const WorkbenchActivityContext = createContext<WorkbenchActivityContextValue | null>(null);
 
-/** 无 Provider（组件被单独渲染）时的降级值：只渲染空图表，不发起任何 IO。 */
+/** 无 Provider（组件被单独渲染）时的降级值：只返回空快照，不发起任何 IO。 */
 const FALLBACK_CONTEXT: WorkbenchActivityContextValue = (() => {
   const activity = createEmptyWorkbenchActivitySnapshot(Date.now());
   return {
     activity,
     todayKey: activity.dayKey,
-    dailyMoods: new Map<string, MoodPoint>(),
-    saveMood: () => undefined,
   };
 })();
 
@@ -84,10 +48,8 @@ export const WorkbenchActivityProvider: React.FC<{ children: React.ReactNode }> 
   const [activity, setActivity] = useState<WorkbenchActivitySnapshot>(() =>
     createEmptyWorkbenchActivitySnapshot(Date.now()),
   );
-  const [moodRecords, setMoodRecords] = useState<Record<string, MoodPoint>>(readStoredMoods);
 
   const activityRef = useRef(activity);
-  const moodRecordsRef = useRef(moodRecords);
   const isMountedRef = useRef(true);
   /** 串行化加载：避免跨午夜翻转等并发触发同时发起两次扫描。 */
   const loadChainRef = useRef<Promise<void>>(Promise.resolve());
@@ -98,10 +60,6 @@ export const WorkbenchActivityProvider: React.FC<{ children: React.ReactNode }> 
       isMountedRef.current = false;
     };
   }, []);
-
-  useEffect(() => {
-    moodRecordsRef.current = moodRecords;
-  }, [moodRecords]);
 
   const directorySessionCount = typeof totalSessionCount === "number" && Number.isFinite(totalSessionCount)
     ? totalSessionCount
@@ -130,7 +88,7 @@ export const WorkbenchActivityProvider: React.FC<{ children: React.ReactNode }> 
 
   useEffect(() => {
     // 主 Tab 是 Keep-Alive：隐藏页签不重算，重新激活时再由本 effect 补一次刷新。
-    if (activeTab !== "workbench") return;
+    if (activeTab !== "workbench" && activeTab !== "resources") return;
     const timer = window.setTimeout(() => {
       // 统一时间基准：窗口 / 今日边界 / dayKey 都由这一次取时推导。
       runLoad(touch());
@@ -138,30 +96,9 @@ export const WorkbenchActivityProvider: React.FC<{ children: React.ReactNode }> 
     return () => window.clearTimeout(timer);
   }, [activeTab, dayKey, sessions, directorySessionCount, runLoad, touch]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => persistMoods(moodRecords), MOOD_PERSIST_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [moodRecords]);
-
-  useEffect(() => () => persistMoods(moodRecordsRef.current), []);
-
-  const dailyMoods = useMemo(() => new Map<string, MoodPoint>(Object.entries(moodRecords)), [moodRecords]);
-
-  const saveMood = useCallback(
-    (point: { x: number; y: number }, targetDateKey: string = dayKey) => {
-      const updated: MoodPoint = {
-        x: Math.max(-1, Math.min(1, Number(point.x.toFixed(2)))),
-        y: Math.max(-1, Math.min(1, Number(point.y.toFixed(2)))),
-        updatedAt: Date.now(),
-      };
-      setMoodRecords((previous) => ({ ...previous, [targetDateKey]: updated }));
-    },
-    [dayKey],
-  );
-
   const value = useMemo<WorkbenchActivityContextValue>(
-    () => ({ activity, todayKey: dayKey, dailyMoods, saveMood }),
-    [activity, dayKey, dailyMoods, saveMood],
+    () => ({ activity, todayKey: dayKey }),
+    [activity, dayKey],
   );
 
   return (

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { LayoutGrid } from "lucide-react";
+import { Button } from "@/src/components/ui/button";
 import {
   WORKBENCH_CARDS,
   WORKBENCH_CARD_IDS,
@@ -50,7 +51,7 @@ export default function WorkbenchTab(): React.JSX.Element {
   return (
     <div
       data-ui="workbench-tab"
-      className="relative min-h-full space-y-3.5 px-3 pt-2 pb-14 text-foreground"
+      className="relative mx-auto min-h-full w-full max-w-lg space-y-3 px-3 pt-3 pb-14 text-foreground"
     >
       {/* 🌟 真实毛玻璃底层：环境光晕与点阵画布 (Fixed Ambient Mesh Glow Orbs) */}
       {ambientGlowIntensity > 0 && (
@@ -71,41 +72,41 @@ export default function WorkbenchTab(): React.JSX.Element {
       )}
 
       {/* 顶部系统标题与实时时钟 */}
-      <div className="relative z-10 mb-3 flex items-center justify-between px-1">
-        <div>
+      <div className="relative z-10 flex min-h-11 items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-base font-black tracking-tight text-foreground">
+            <h1 className="text-sm font-bold tracking-tight text-foreground">
               宿主工作台
             </h1>
-            <span className="text-[10px] font-mono text-muted-foreground/80 tracking-wider">
+            <span className="ui-section-eyebrow">
               WORKBENCH
             </span>
           </div>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
-            <span className="text-[10px] font-medium text-emerald-400/90 font-mono">
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <span className="ui-status-chip-ok">
               Host Engine Ready
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setIsLayoutEditorOpen(true)}
             aria-label="编辑工作台布局"
-            className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-card/40 px-2.5 py-2 text-[10px] font-semibold text-muted-foreground backdrop-blur-xl shadow-sm transition-colors hover:text-foreground active:scale-95"
           >
             <LayoutGrid className="h-3.5 w-3.5" />
             布局
-          </button>
+          </Button>
 
           {/* 实时数字时钟 */}
-          <div className="rounded-xl border border-white/10 bg-card/40 px-3 py-1.5 backdrop-blur-xl shadow-sm text-right">
-            <span className="font-mono text-sm font-black tracking-wider text-foreground">
+          <div className="rounded-lg border border-border/70 bg-card px-2.5 py-1 text-right">
+            <span className="font-mono text-xs font-bold tracking-wider text-foreground">
               {timeString || "--:--:--"}
             </span>
-            <p className="text-[9px] text-muted-foreground/70 font-mono">LOCAL TIME</p>
+            <p className="text-[11px] leading-tight text-muted-foreground font-mono">LOCAL</p>
           </div>
         </div>
       </div>
@@ -114,15 +115,17 @@ export default function WorkbenchTab(): React.JSX.Element {
       <WorkbenchActivityProvider>
         <div className="relative z-10 space-y-3">
           {visibleCards.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/15 bg-card/30 p-6 text-center">
+            <div className="rounded-2xl border border-dashed border-border/70 bg-card/60 p-6 text-center">
               <p className="text-xs text-muted-foreground">所有卡片都被隐藏了</p>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setIsLayoutEditorOpen(true)}
-                className="mt-2 rounded-lg bg-cyan-500/20 px-3 py-1.5 text-[11px] font-bold text-cyan-300 hover:bg-cyan-500/30"
+                className="mt-2"
               >
                 打开卡片布局
-              </button>
+              </Button>
             </div>
           ) : (
             visibleCards.map((card) => {

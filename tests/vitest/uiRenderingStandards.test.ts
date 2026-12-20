@@ -75,10 +75,8 @@ const imageSources = [
   "src/components/FloatingCat.tsx",
   "src/components/FloatingCharacter.tsx",
   "src/components/SplashScreen.tsx",
-  "src/components/community/CommunityCardDetail.tsx",
   "src/components/session-manager/SessionDirectoryViews.tsx",
   "src/tabs/CharactersTab.tsx",
-  "src/tabs/CommunityTab.tsx",
   "src/tabs/chat/CharacterPortraitSection.tsx",
   "src/tabs/chat/ChatHeader.tsx",
   "src/tabs/chat/attachment-composer/PendingAttachmentStrip.tsx",
@@ -92,7 +90,6 @@ const imageSources = [
 
 const deferredImageSources = [
   "src/components/session-manager/SessionDirectoryViews.tsx",
-  "src/tabs/CommunityTab.tsx",
   "src/tabs/chat/message-bubble/GeneratedImageBlock.tsx",
   "src/tabs/chat/message-bubble/MessageAttachmentParts.tsx",
   "src/tabs/settings/LocalResourceManager.tsx",

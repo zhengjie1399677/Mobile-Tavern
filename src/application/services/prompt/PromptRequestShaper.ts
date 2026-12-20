@@ -25,10 +25,12 @@ interface InChatPromptNode {
 /**
  * 将带有通用 in-chat metadata 的 Prompt Node 插入消息历史。
  * 该函数只处理 position/depth/role 机制，不解释任何来源格式。
+ * `minInsertIndex` 用于防止深度超过历史长度时插入到 system 或前置角色消息中间。
  */
 export function applyInChatPromptNodes(
   messages: ReadonlyArray<PromptMessage>,
   nodes: ReadonlyArray<InChatPromptNode>,
+  minInsertIndex = 1,
 ): PromptMessage[] {
   const injections = nodes.flatMap((node, index) => {
     const metadata = node.metadata;
@@ -50,9 +52,10 @@ export function applyInChatPromptNodes(
   if (injections.length === 0) return messages.map((message) => ({ ...message }));
 
   const baseLength = messages.length;
+  const floorIndex = Math.max(0, Math.min(Math.floor(minInsertIndex), baseLength));
   const grouped = new Map<number, typeof injections>();
   for (const injection of injections) {
-    const target = Math.max(1, baseLength - injection.depth);
+    const target = Math.max(floorIndex, baseLength - injection.depth);
     const group = grouped.get(target) ?? [];
     group.push(injection);
     grouped.set(target, group);
@@ -66,8 +69,7 @@ export function applyInChatPromptNodes(
   return result;
 }
 
-export function buildPromptRequestMessages(
-  systemInstruction: string,
+export function formatPromptHistoryMessages(
   history: ReadonlyArray<{
     role: "model" | "user" | "assistant";
     name?: string;
@@ -82,15 +84,28 @@ export function buildPromptRequestMessages(
     ? true
     : namesBehavior === undefined ? sendNames : false;
   const prefixNameInContent = namesBehavior === 2;
+  return history.map((message) => ({
+    role: message.role === "model" ? "assistant" as const : message.role,
+    name: includeNameField ? message.name : undefined,
+    content: prefixNameInContent && message.name
+      ? `${message.name}: ${message.content}`
+      : message.content,
+  }));
+}
+
+export function buildPromptRequestMessages(
+  systemInstruction: string,
+  history: ReadonlyArray<{
+    role: "model" | "user" | "assistant";
+    name?: string;
+    content: string;
+  }>,
+  sendNames: boolean | undefined,
+  namesBehavior?: -1 | 0 | 1 | 2,
+): PromptMessage[] {
   return [
     { role: "system", content: systemInstruction },
-    ...history.map((message) => ({
-      role: message.role === "model" ? "assistant" as const : message.role,
-      name: includeNameField ? message.name : undefined,
-      content: prefixNameInContent && message.name
-        ? `${message.name}: ${message.content}`
-        : message.content,
-    })),
+    ...formatPromptHistoryMessages(history, sendNames, namesBehavior),
   ];
 }
 
@@ -122,6 +137,16 @@ export function shapePromptRequest(
     mergedMessageCount = result.mergedCount;
   }
 
+  if (config.useSystemPrompt === false) {
+    messages = messages.map((message) => (
+      message.role === "system"
+        ? {
+            role: "user" as const,
+            content: message.name ? `${message.name}: ${message.content}` : message.content,
+          }
+        : message
+    ));
+  }
   messages = applyCustomPromptPostProcessing(messages, config.customPromptPostProcessing);
 
   const assistantPrefill = normalizeText(config.assistantPrefill);

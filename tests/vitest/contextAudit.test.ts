@@ -116,4 +116,67 @@ describe("上下文审计泛化", () => {
     expect(snapshot.sources).toHaveLength(3);
   });
 
+  it("直连/非角色扮演等未编译记忆分区时，MemoryAudit 标记未纳入且不计入 Token", () => {
+    const richSession = {
+      id: "session-excluded",
+      summaries: [{ timeTag: "第1幕", location: "酒馆", content: "开场摘要" }],
+      tableMemory: [{ name: "状态", columns: ["HP"], rows: [["10"]], enable: true }],
+    } as unknown as ChatSession;
+    const enabledSettings = {
+      promptConfig: {},
+      enableTableMemory: true,
+    } as unknown as UserSettings;
+
+    const snapshot = buildMemoryAuditSnapshot({
+      session: richSession,
+      query: "继续",
+      recalled,
+      settings: enabledSettings,
+      compiledSectionIds: [],
+      droppedSectionIds: [],
+      estimateTokens: (text) => text.length,
+    });
+
+    for (const key of ["memory.summaries", "memory.recalled", "memory.tables"]) {
+      expect(snapshot.sources.find((item) => item.key === key)).toMatchObject({
+        included: false,
+        estimatedTokens: 0,
+      });
+      expect(snapshot.sources.find((item) => item.key === key)?.dropped).toBeUndefined();
+    }
+    expect(snapshot.totalEstimatedTokens).toBe(0);
+  });
+
+  it("被 PromptCompiler 预算裁剪的记忆分区标记 dropped=true 且不计入 Token", () => {
+    const richSession = {
+      id: "session-dropped",
+      summaries: [{ timeTag: "第1幕", location: "酒馆", content: "开场摘要" }],
+      tableMemory: [{ name: "状态", columns: ["HP"], rows: [["10"]], enable: true }],
+    } as unknown as ChatSession;
+    const enabledSettings = {
+      promptConfig: {},
+      enableTableMemory: true,
+    } as unknown as UserSettings;
+
+    const snapshot = buildMemoryAuditSnapshot({
+      session: richSession,
+      query: "继续",
+      recalled,
+      settings: enabledSettings,
+      compiledSectionIds: ["summary"],
+      droppedSectionIds: ["recalled_memories", "table_memory"],
+      estimateTokens: (text) => text.length,
+    });
+
+    const summary = snapshot.sources.find((item) => item.key === "memory.summaries");
+    const recall = snapshot.sources.find((item) => item.key === "memory.recalled");
+    const table = snapshot.sources.find((item) => item.key === "memory.tables");
+
+    expect(summary?.included).toBe(true);
+    expect(summary?.estimatedTokens).toBeGreaterThan(0);
+    expect(recall).toMatchObject({ included: false, dropped: true, estimatedTokens: 0 });
+    expect(table).toMatchObject({ included: false, dropped: true, estimatedTokens: 0 });
+    expect(snapshot.totalEstimatedTokens).toBe(summary?.estimatedTokens);
+  });
+
 });

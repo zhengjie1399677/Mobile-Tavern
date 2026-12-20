@@ -1,9 +1,14 @@
+import { useState } from "react";
+import { SegmentedTabs } from "@/src/components/ui/segmented-tabs";
 import { UsageDisplay } from "../../utils/useUsageTracking";
+import { useTranslation } from "../../contexts/LanguageContext";
 import type { UnifiedAppContextProps } from "../../UnifiedAppContext";
 import MemoryConfigCard from "./sections/MemoryConfigCard";
 import BackupRestoreCard from "./sections/BackupRestoreCard";
 import HostSyncCard from "./sections/HostSyncCard";
 import ChatImportCard from "./sections/ChatImportCard";
+
+type MemoryStorageSubTab = "strategy" | "backup" | "import";
 
 export type MemoryStorageSectionProps = Pick<UnifiedAppContextProps,
     | "settings"
@@ -42,30 +47,54 @@ export default function MemoryStorageSection({
   handlePushToHost,
   onNavigateToHost,
 }: MemoryStorageSectionProps) {
+  const { t } = useTranslation();
+  const [subTab, setSubTab] = useState<MemoryStorageSubTab>("strategy");
+
   return (
-    <>
-      <MemoryConfigCard settings={settings} updateSettings={updateSettings} />
-      <BackupRestoreCard
-        backupPass={backupPass}
-        setBackupPass={setBackupPass}
-        backupStatus={backupStatus}
-        encryptBackup={encryptBackup}
-        setEncryptBackup={setEncryptBackup}
-        showBackupUI={showBackupUI}
-        setShowBackupUI={setShowBackupUI}
-        handleExportLocalDataBackup={handleExportLocalDataBackup}
-        handleImportLocalDataBackup={handleImportLocalDataBackup}
+    <div className="space-y-2.5">
+      <SegmentedTabs
+        ariaLabel={t("settings_hub.memory_title")}
+        value={subTab}
+        onChange={(next) => setSubTab(next)}
+        items={[
+          { id: "strategy", label: t("settings_memory.tab_strategy") },
+          { id: "backup", label: t("settings_memory.tab_backup") },
+          { id: "import", label: t("settings_memory.tab_import") },
+        ]}
       />
-      <HostSyncCard
-        settings={settings}
-        updateSettings={updateSettings}
-        backupStatus={backupStatus}
-        handlePushToHost={handlePushToHost}
-        handlePullFromHost={handlePullFromHost}
-        onNavigateToHost={onNavigateToHost}
-      />
-      <ChatImportCard handleImportSillyChatHistory={handleImportSillyChatHistory} />
-      <UsageDisplay />
-    </>
+
+      {subTab === "strategy" && (
+        <MemoryConfigCard settings={settings} updateSettings={updateSettings} />
+      )}
+      {subTab === "backup" && (
+        <>
+          <BackupRestoreCard
+            backupPass={backupPass}
+            setBackupPass={setBackupPass}
+            backupStatus={backupStatus}
+            encryptBackup={encryptBackup}
+            setEncryptBackup={setEncryptBackup}
+            showBackupUI={showBackupUI}
+            setShowBackupUI={setShowBackupUI}
+            handleExportLocalDataBackup={handleExportLocalDataBackup}
+            handleImportLocalDataBackup={handleImportLocalDataBackup}
+          />
+          <HostSyncCard
+            settings={settings}
+            updateSettings={updateSettings}
+            backupStatus={backupStatus}
+            handlePushToHost={handlePushToHost}
+            handlePullFromHost={handlePullFromHost}
+            onNavigateToHost={onNavigateToHost}
+          />
+        </>
+      )}
+      {subTab === "import" && (
+        <>
+          <ChatImportCard handleImportSillyChatHistory={handleImportSillyChatHistory} />
+          <UsageDisplay />
+        </>
+      )}
+    </div>
   );
 }

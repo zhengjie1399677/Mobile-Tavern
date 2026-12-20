@@ -9,6 +9,7 @@ import type {
   Message,
   UserSettings,
 } from "../../types";
+import type { PromptMarkerSlot } from "../../domain/prompts/promptAssemblyTypes";
 import type { PromptNode } from "../services/prompt/types";
 import type { PromptMacroVariableScope } from "../services/prompt/PromptMacroFormatter";
 import type { LorebookAuditReport } from "../../domain/lorebookAudit";
@@ -33,6 +34,8 @@ export interface CompatibilityTransformRequest {
   readonly placement?: number;
   readonly enableLoopProtection?: boolean;
   readonly isStreamingLastMessage?: boolean;
+  /** 可选扩展宏替换器，供兼容正则引擎在需要时调用。 */
+  readonly replaceMacros?: (text: string, sanitize: boolean) => string;
 }
 
 export interface CompatibilityTransformDefinition {
@@ -87,6 +90,15 @@ export interface WorldInfoTimedState {
   delayCounters?: Record<string, number>;
 }
 
+export interface WorldInfoGlobalScanData {
+  readonly personaDescription?: string;
+  readonly characterDescription?: string;
+  readonly characterPersonality?: string;
+  readonly characterDepthPrompt?: string;
+  readonly scenario?: string;
+  readonly creatorNotes?: string;
+}
+
 export interface CompatibilityWorldInfoResolverRequest {
   readonly messages: readonly Message[];
   readonly userInput: string;
@@ -100,6 +112,17 @@ export interface CompatibilityWorldInfoResolverRequest {
   readonly budgetChars?: number;
   readonly timedState?: WorldInfoTimedState;
   readonly onUpdateTimedState?: (nextState: WorldInfoTimedState) => void;
+  /** 关键词匹配前的宏展开函数（对齐 ST world-info.js:4915 substituteParams）。 */
+  readonly substituteMacros?: (text: string) => string;
+  /** 发言者名称，用于 world_info_include_names 与 characterFilter。 */
+  readonly charName?: string;
+  readonly userName?: string;
+  /** 当前触发类型（normal/regenerate/continue 等），用于 triggers 过滤。 */
+  readonly generationType?: string;
+  /** 角色标签，用于 characterFilter.tags 过滤。 */
+  readonly characterTags?: readonly string[];
+  /** 可选全局扫描字段（matchPersonaDescription 等开关开启时纳入扫描）。 */
+  readonly globalScanData?: WorldInfoGlobalScanData;
   readonly conditionContext?: {
     readonly variables?: Record<string, unknown>;
     readonly session?: Record<string, unknown>;
@@ -146,6 +169,12 @@ export interface CompatibilityCodecDefinition {
    * 未实现该能力的 Codec 必须让调用方安全降级为空列表。
    */
   readPresetPrompts?(input: unknown): readonly CustomPromptBlock[];
+  /**
+   * 可选：把已导入的 Prompt 块映射到通用语义槽位（兼容尚未携带 `markerSlot` 的旧预设）。
+   */
+  resolvePromptMarkerSlot?(
+    block: Pick<CustomPromptBlock, "marker" | "markerSlot" | "identifier" | "id">,
+  ): PromptMarkerSlot | undefined;
 }
 
 export interface CompatibilityBackgroundScript {

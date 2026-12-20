@@ -10,12 +10,10 @@ import {
   Box,
   Activity,
   MessagesSquare,
-  History,
-  Table2,
-  BookOpen,
   BrainCircuit,
   Braces,
   ScrollText,
+  ChevronDown,
   ChevronRight,
   UserRound,
   Plus,
@@ -64,6 +62,7 @@ const ChatHeader = ({
     updateSettings,
     switchUserPersona,
     isSending,
+    handleStopGeneration,
     getKernelService,
   } = useUnifiedApp((state) => ({
     activeCharacter: state.activeCharacter,
@@ -81,15 +80,26 @@ const ChatHeader = ({
     updateSettings: state.updateSettings,
     switchUserPersona: state.switchUserPersona,
     isSending: state.isSending,
+    handleStopGeneration: state.handleStopGeneration,
     getKernelService: state.getKernelService,
   }));
 
   const [isMuted, setIsMuted] = React.useState(false);
   const [showSessionMenu, setShowSessionMenu] = React.useState(false);
+  const [showDebugMenu, setShowDebugMenu] = React.useState(false);
   const [isDiagnosticsOpen, setIsDiagnosticsOpen] = React.useState(false);
   const [isPersonaModalOpen, setIsPersonaModalOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
   const [recentCharacterSessions, setRecentCharacterSessions] = React.useState<ChatSession[]>([]);
+
+  const defaultMemoryTab: "timeline" | "recall" | "table" | "dict" =
+    settings.memory?.enableAutoSummary !== false
+      ? "timeline"
+      : enableRecall
+        ? "recall"
+        : settings.enableTableMemory
+          ? "table"
+          : "dict";
 
   React.useEffect(() => {
     if (!showSessionMenu || !activeCharacter) return;
@@ -144,7 +154,17 @@ const ChatHeader = ({
       <div className="flex min-w-0 items-center gap-2">
         <button
           aria-label={t("chat_header.back_aria")}
-          onClick={() => setActiveTab("characters")}
+          onClick={async () => {
+            if (isSending) {
+              const confirmed = await showCustomConfirm(
+                "当前回复正在生成中，退出将中断本次生成，确定要离开吗？",
+                "正在生成中",
+              );
+              if (!confirmed) return;
+              handleStopGeneration();
+            }
+            setActiveTab("characters");
+          }}
           className="chat-header-action flex size-11 shrink-0 items-center justify-center rounded-2xl text-muted-foreground transition hover:text-foreground active:scale-95"
         >
           <ArrowLeft className="size-5" />
@@ -293,7 +313,7 @@ const ChatHeader = ({
                       <span className="min-w-0 flex-1 truncate text-[11px]">
                         {session.title || t("session_manager.default_branch_name")}
                       </span>
-                      {session.id === activeSession.id && <span className="text-[9px] font-semibold text-primary shrink-0">{t("history.active")}</span>}
+                      {session.id === activeSession.id && <span className="text-[10px] font-semibold text-primary shrink-0">{t("history.active")}</span>}
                     </button>
                   ))}
                 </div>
@@ -350,106 +370,81 @@ const ChatHeader = ({
                   );
                 })()}
 
-                {/* 3. 辅助功能与工具箱 */}
+                {/* 3. 记忆与状态（统一入口，抽屉内按页签切换） */}
                 <div role="separator" className="mx-1 my-1 border-t border-border/45" />
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     setShowSessionMenu(false);
-                    setIsDiagnosticsOpen(true);
+                    openTableDrawer(defaultMemoryTab);
                   }}
-                  className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
+                  className="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-xs font-medium transition-colors hover:bg-muted"
                 >
-                  <Activity className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">运行诊断</span>
+                  <BrainCircuit className="size-4 text-primary" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{t("chat_header.memory_and_state")}</span>
                   <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
                 </button>
-                {settings.memory?.enableAutoSummary !== false && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowSessionMenu(false);
-                      openTableDrawer('timeline');
-                    }}
-                    className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
-                  >
-                    <History className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{t("chat_header.timeline")}</span>
-                    <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
-                  </button>
-                )}
-                {settings.enableTableMemory && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowSessionMenu(false);
-                      openTableDrawer('table');
-                    }}
-                    className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
-                  >
-                    <Table2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{t("chat_header.table")}</span>
-                    <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
-                  </button>
-                )}
+
+                {/* 4. 调试与诊断（默认折叠，避免干扰高频会话操作） */}
+                <div role="separator" className="mx-1 my-1 border-t border-border/45" />
                 <button
                   type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowSessionMenu(false);
-                    openTableDrawer('dict');
-                  }}
-                  className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
+                  aria-expanded={showDebugMenu}
+                  onClick={() => setShowDebugMenu((prev) => !prev)}
+                  className="flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
                 >
-                  <BookOpen className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">{t("chat_header.dict")}</span>
-                  <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
+                  <Activity className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{t("chat_header.debug_and_diagnostics")}</span>
+                  <ChevronDown
+                    className={`size-3.5 shrink-0 transition-transform ${showDebugMenu ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowSessionMenu(false);
-                    openTableDrawer('prompt');
-                  }}
-                  className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
-                >
-                  <ScrollText className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">{t("memory_drawer.tab_prompt")}</span>
-                  <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
-                </button>
-                {enableRecall && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowSessionMenu(false);
-                      openTableDrawer('recall');
-                    }}
-                    className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
-                  >
-                    <BrainCircuit className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{t("memory_drawer.tab_recall")}</span>
-                    <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
-                  </button>
-                )}
-                {enableMvuVariables && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowSessionMenu(false);
-                      openTableDrawer('mvu');
-                    }}
-                    className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
-                  >
-                    <Braces className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{t("memory_drawer.tab_mvu")}</span>
-                    <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
-                  </button>
+                {showDebugMenu && (
+                  <div className="space-y-0.5 pl-2">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowSessionMenu(false);
+                        setIsDiagnosticsOpen(true);
+                      }}
+                      className="flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
+                    >
+                      <Activity className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{t("chat_header.diagnostics")}</span>
+                      <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowSessionMenu(false);
+                        openTableDrawer("prompt");
+                      }}
+                      className="flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
+                    >
+                      <ScrollText className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{t("memory_drawer.tab_prompt")}</span>
+                      <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
+                    </button>
+                    {enableMvuVariables && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowSessionMenu(false);
+                          openTableDrawer("mvu");
+                        }}
+                        className="flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors hover:bg-muted"
+                      >
+                        <Braces className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate">{t("memory_drawer.tab_mvu")}</span>
+                        <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             )}

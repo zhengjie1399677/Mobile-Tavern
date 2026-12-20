@@ -156,7 +156,7 @@ describe("ToolCapabilitiesWidget (工作台能力中枢与 MCP 视界)", () => {
   it("支持切换到插件标签查看原生 Tool 插件", async () => {
     await renderSettledWidget();
 
-    const pluginTabBtn = screen.getByText("插件");
+    const pluginTabBtn = screen.getByRole("tab", { name: /^插件/ });
     fireEvent.click(pluginTabBtn);
 
     await waitFor(() => {

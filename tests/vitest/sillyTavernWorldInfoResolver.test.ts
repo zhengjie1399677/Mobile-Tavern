@@ -109,7 +109,7 @@ describe("SillyTavern Compatibility World Info resolver", () => {
     expect(run({ scanDepth: 3 })).toEqual(["灯塔设定"]);
   });
 
-  it("支持延迟递归和 exclude_recursion", () => {
+  it("按 ST 1.19.0 语义处理 delay_until_recursion 与 exclude_recursion", () => {
     const result = resolveSillyTavernWorldInfo({
       messages: [],
       userInput: "种子",
@@ -118,9 +118,14 @@ describe("SillyTavern Compatibility World Info resolver", () => {
         entry("种子条目", {
           keys: ["种子"],
           content: "解锁词",
+          // exclude_recursion 仅禁止被其他条目递归触发，不阻止自身内容向下触发。
           sourceMetadata: { extensions: { exclude_recursion: true } },
         }),
-        entry("不应递归触发", { keys: ["解锁词"] }),
+        entry("应被递归触发", { keys: ["解锁词"] }),
+        entry("不应被递归触发", {
+          keys: ["解锁词"],
+          sourceMetadata: { extensions: { exclude_recursion: true } },
+        }),
         entry("延迟条目", {
           keys: ["种子"],
           content: "延迟内容",
@@ -129,8 +134,96 @@ describe("SillyTavern Compatibility World Info resolver", () => {
       ],
     });
 
-    expect(result.map((item) => item.id)).toEqual(["种子条目", "延迟条目"]);
-    expect(result.some((item) => item.id === "不应递归触发")).toBe(false);
+    // pass 1 抑制「延迟条目」；pass 2 递归激活「应被递归触发」和达到等级 2 的「延迟条目」，
+    // 同时继续抑制标记了 exclude_recursion 的「不应被递归触发」。
+    expect(result.map((item) => item.id)).toEqual(["种子条目", "应被递归触发", "延迟条目"]);
+    expect(result.some((item) => item.id === "不应被递归触发")).toBe(false);
+  });
+
+  it("delay_until_recursion 在无递归触发源时不激活（非递归阶段必须抑制）", () => {
+    const result = resolveSillyTavernWorldInfo({
+      messages: [],
+      userInput: "种子",
+      maxRecursionDepth: 3,
+      entries: [
+        entry("仅延迟条目", {
+          keys: ["种子"],
+          content: "延迟内容",
+          sourceMetadata: { extensions: { delay_until_recursion: true } },
+        }),
+      ],
+    });
+    expect(result).toEqual([]);
+  });
+
+  it("支持关键词宏替换、matchWholeWords、decorators、triggers、characterFilter 与 group 互斥", () => {
+    const result = resolveSillyTavernWorldInfo({
+      messages: [],
+      userInput: "你好 艾莉丝 cat",
+      charName: "艾莉丝",
+      userName: "旅人",
+      characterTags: ["fantasy"],
+      generationType: "normal",
+      substituteMacros: (text) => text.replace(/\{\{char\}\}/gi, "艾莉丝"),
+      entries: [
+        entry("宏关键词", { keys: ["{{char}}"] }),
+        entry("整词未命中", {
+          keys: ["ca"],
+          sourceMetadata: { extensions: { match_whole_words: true } },
+        }),
+        entry("整词命中", {
+          keys: ["cat"],
+          sourceMetadata: { extensions: { match_whole_words: true } },
+        }),
+        entry("强制激活", { content: "@@activate\n常驻内容" }),
+        entry("禁止激活", { keys: ["你好"], content: "@@dont_activate\n禁用内容" }),
+        entry("trigger过滤", {
+          keys: ["你好"],
+          sourceMetadata: { extensions: { triggers: ["regenerate"] } },
+        }),
+        entry("角色过滤", {
+          keys: ["你好"],
+          sourceMetadata: { characterFilter: { names: ["艾莉丝"], isExclude: true } },
+        }),
+        entry("组低权", {
+          keys: ["你好"],
+          sourceMetadata: { group: "g1", groupWeight: 10 },
+        }),
+        entry("组高权", {
+          keys: ["你好"],
+          sourceMetadata: { group: "g1", groupWeight: 50 },
+        }),
+      ],
+    });
+
+    const ids = result.map((item) => item.id);
+    expect(ids).toContain("宏关键词");
+    expect(ids).toContain("整词命中");
+    expect(ids).toContain("强制激活");
+    expect(ids).toContain("组高权");
+    expect(ids).not.toContain("整词未命中");
+    expect(ids).not.toContain("禁止激活");
+    expect(ids).not.toContain("trigger过滤");
+    expect(ids).not.toContain("角色过滤");
+    expect(ids).not.toContain("组低权");
+  });
+
+  it("scanDepth=0 时不扫聊天输入但仍扫描递归缓冲与全局字段", () => {
+    const result = resolveSillyTavernWorldInfo({
+      messages: [{ id: "m1", sender: "user", content: "秘密口令", timestamp: 0 }],
+      userInput: "秘密口令",
+      globalScanData: { characterDescription: "古老的龙族" },
+      entries: [
+        entry("仅聊天关键词", { keys: ["秘密口令"], scanDepth: 0 }),
+        entry("全局设定命中", {
+          keys: ["龙族"],
+          scanDepth: 0,
+          sourceMetadata: { extensions: { match_character_description: true } },
+        }),
+      ],
+    });
+
+    expect(result.map((item) => item.id)).toEqual(["全局设定命中"]);
   });
 
   it("允许 ignore_budget 条目越过兼容插件的默认预算", () => {

@@ -1,6 +1,6 @@
 import React, { Suspense, useContext } from "react";
 import { useUnifiedApp } from "../UnifiedAppContext";
-import { VenetianMask, MessageSquare, Book, Settings, Users, LayoutGrid, HelpCircle, LoaderCircle, type LucideIcon } from "lucide-react";
+import { VenetianMask, MessageSquare, Library, Book, Settings, Users, LayoutGrid, HelpCircle, LoaderCircle, type LucideIcon } from "lucide-react";
 import { useKernel } from "../contexts/KernelContext";
 import type { IExtension } from "@/src/application/serviceContracts";
 import type { TabType } from "../contexts/AppContext";
@@ -13,6 +13,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   VenetianMask,
   Users,
   MessageSquare,
+  Library,
   LayoutGrid,
   Book,
   Settings,
@@ -59,6 +60,9 @@ export default function MainLayout() {
     charModalOpen,
     timelineModalOpen,
     showSessionManager,
+    isSending,
+    handleStopGeneration,
+    showCustomConfirm,
   } = useUnifiedApp((state) => ({
     activeTab: state.activeTab,
     setActiveTab: state.setActiveTab,
@@ -69,6 +73,9 @@ export default function MainLayout() {
     charModalOpen: state.charModalOpen,
     timelineModalOpen: state.timelineModalOpen,
     showSessionManager: state.showSessionManager,
+    isSending: state.isSending,
+    handleStopGeneration: state.handleStopGeneration,
+    showCustomConfirm: state.showCustomConfirm,
   }));
   const { t } = useTranslation();
   // 已激活过的 Tab 集合，用于 Keep-Alive 离屏保活。
@@ -152,11 +159,27 @@ export default function MainLayout() {
     };
   }, [activeTab]);
 
+  const exitConfirmPendingRef = React.useRef(false);
   useMobileBackHandler(true, React.useCallback(() => {
     if (activeTab === "characters") return false;
+    if (activeTab === "chat" && isSending) {
+      if (exitConfirmPendingRef.current) return true;
+      exitConfirmPendingRef.current = true;
+      void showCustomConfirm(
+        "当前回复正在生成中，退出将中断本次生成，确定要离开吗？",
+        "正在生成中",
+      ).then((confirmed) => {
+        if (!confirmed) return;
+        handleStopGeneration();
+        setActiveTab("characters");
+      }).finally(() => {
+        exitConfirmPendingRef.current = false;
+      });
+      return true;
+    }
     setActiveTab("characters");
     return true;
-  }, [activeTab, setActiveTab]), 0);
+  }, [activeTab, handleStopGeneration, isSending, setActiveTab, showCustomConfirm]), 0);
 
   const tabs = kernel.getExtensions<React.ComponentType<Record<string, unknown>>>("main:tabs");
   const bottomBarTabs = getVisibleBottomBarTabs(tabs, settings.hiddenMainTabs);

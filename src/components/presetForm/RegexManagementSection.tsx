@@ -20,6 +20,7 @@ import type { UserSettings, CharacterCard, RegexScript } from "../../types";
 import type { EditableRegexScript } from "./usePresetFormState";
 import RegexEditorDialog from "./RegexEditorDialog";
 import { RegexCardItem } from "./RegexCardItem";
+import { RegexDryRunTester } from "./RegexDryRunTester";
 import { regexScriptKey, normalizeRegexScripts } from "../../domain/regex/regexScriptIdentity";
 
 type RegexTab = "global" | "preset" | "character" | "all";
@@ -127,6 +128,13 @@ export default function RegexManagementSection({
     });
     setIsRegexModalOpen(true);
   };
+
+  const combinedForTest = useMemo(() => {
+    if (activeTab === "global") return globalList;
+    if (activeTab === "preset") return presetList;
+    if (activeTab === "character") return charList;
+    return [...globalList, ...presetList, ...charList];
+  }, [activeTab, globalList, presetList, charList]);
 
   // 渲染单轨或全部列表内容
   const renderTabContent = (isModalView = false) => {
@@ -583,6 +591,10 @@ export default function RegexManagementSection({
         {!isRegexFolded && (
           <CardContent className="pt-4 pb-5 px-3.5 sm:px-4 space-y-4">
             {renderNavAndSearch()}
+            <RegexDryRunTester
+              scripts={combinedForTest}
+              charName={activeCharacter?.name}
+            />
             {renderTabContent(false)}
           </CardContent>
         )}
@@ -628,6 +640,10 @@ export default function RegexManagementSection({
           {/* 工作台主体（开阔滚动视图） */}
           <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-4">
             {renderNavAndSearch()}
+            <RegexDryRunTester
+              scripts={combinedForTest}
+              charName={activeCharacter?.name}
+            />
             {renderTabContent(true)}
           </div>
         </DialogContent>
