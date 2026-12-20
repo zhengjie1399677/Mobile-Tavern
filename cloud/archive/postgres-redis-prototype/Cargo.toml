@@ -3,7 +3,7 @@ name = "mobile-tavern-cloud"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.77.2"
-license = "Apache-2.0"
+license-file = "../../../LICENSE"
 description = "Mobile Tavern 云端后端服务（账号体系 / 云端推理 / 社区分享 / 遥测 / 热更新）"
 
 [dependencies]

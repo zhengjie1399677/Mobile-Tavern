@@ -4,7 +4,7 @@ members = ["src-tauri", "cloud/minimal-community", "shared"]
 
 [workspace.package]
 edition = "2021"
-license = "Apache-2.0"
+license-file = "LICENSE"
 rust-version = "1.77.2"
 
 # 共享依赖版本集中管理。

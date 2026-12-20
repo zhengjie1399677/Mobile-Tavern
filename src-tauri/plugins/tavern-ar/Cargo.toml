@@ -4,7 +4,7 @@ links = "tauri-plugin-tavern-ar"
 version = "0.1.0"
 description = "Tauri plugin that provides real ARCore spatial anchoring for Mobile Tavern characters, running in a full-screen Android Activity with billboard + ground shadow + AR lighting + procedural micro-animation."
 authors = ["Mobile Tavern"]
-license = "Apache-2.0"
+license-file = "../../../LICENSE"
 edition = "2021"
 rust-version = "1.77.2"
 

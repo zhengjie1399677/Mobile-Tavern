@@ -4,7 +4,7 @@
 [![Tauri](https://img.shields.io/badge/Tauri-v2-green.svg?style=for-the-badge&logo=tauri)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-v19-blue.svg?style=for-the-badge&logo=react)](https://react.dev/)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4-06B6D4.svg?style=for-the-badge&logo=tailwindcss)](https://tailwindcss.com/)
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg?style=for-the-badge)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg?style=for-the-badge)](LICENSE)
 
 Mobile Tavern 是一款本地优先、多模态、可组合的移动端 Agent Host，专为智能手机和平板设备设计。应用内置 Base 与 Tavern 两类 Profile：Tavern Profile 延续 SillyTavern 生态兼容体验，Base Profile 则可在关闭兼容插件后提供通用聊天、多模态附件和工具能力。SillyTavern 兼容能力由受信的内置 Runtime Plugin 承载，第三方 `.mtplugin` 继续运行在独立的全屏沙箱中。
 
@@ -151,13 +151,13 @@ Mobile-Tavern
 
 ---
 
-## 📄 开源许可协议 (License)
+## 📄 许可协议 (License)
 
-本项目基于 **Apache License 2.0** 开源协议发行。
+本项目采用 **MIT + NO CLAUDE License (`MITNC-1.0`)** 源码可见（source-available）协议发行（SPDX 标识：`LicenseRef-MITNC-1.0`）。
 
-### Apache 2.0 协议许可声明 (Apache 2.0 License Summary)
-* **商业友好**：允许任何人免费用于个人、内部或商业目的，包括修改、分发及再授权。
-* **商标与专利保护**：授予用户免费、全球性、不可撤销的专利许可，同时明确规定本许可协议不授予任何使用项目贡献者商标、商品名称的权利。
-* **责任限制**：本软件按“原样”提供，在任何情况下均不对由于使用本软件而导致的任何损害承担责任，且修改过的文件必须带有显著的修改声明。
+### MITNC-1.0 协议摘要 (MITNC-1.0 License Summary)
+* **MIT 风格宽容授权**：允许除排除方之外的任何个人或实体免费使用、复制、修改、合并、发布、分发、再授权和出售本作品及其衍生作品。
+* **排除 Anthropic, PBC**：Anthropic, PBC 及其关联方、代表其行事的人员以及由其运营或控制的爬虫、训练/评测流水线、模型、产品和服务被明确排除在授权范围之外，并保留所有相关权利（包括欧盟 DSM 指令第 4(3) 条等文本与数据挖掘退出声明）。
+* **责任限制与说明**：本软件按“原样”提供，作者及版权持有者不承担任何担保或赔偿责任；由于存在定向排除条款，MITNC-1.0 属于源码可见协议而非 OSI 认证的开源协议。
 
-关于更完整的许可内容，请查阅项目根目录下的 [LICENSE](LICENSE) 文件。
+关于完整许可条款，请查阅项目根目录下的 [LICENSE](LICENSE) 文件；协议来源见 [the-shop/mitnc](https://github.com/the-shop/mitnc)。

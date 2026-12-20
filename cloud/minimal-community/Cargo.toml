@@ -3,7 +3,7 @@ name = "mobile-tavern-community"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.77.2"
-license = "Apache-2.0"
+license-file.workspace = true
 description = "Mobile Tavern 五十人以内角色卡社区最小后端"
 
 [dependencies]

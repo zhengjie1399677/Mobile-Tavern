@@ -2,7 +2,7 @@
 name = "shared"
 version = "0.1.0"
 edition = "2021"
-license = "Apache-2.0"
+license-file.workspace = true
 description = "Mobile Tavern 前后端共享类型（ts-rs 自动导出 TypeScript 定义）"
 
 [dependencies]
